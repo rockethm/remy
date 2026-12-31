@@ -125,6 +125,14 @@ class ScreensTest {
         rule.waitUntil { store.book.value?.reminders?.any { it.name == "Vitamin C" } == true }
     }
 
+    @Test fun formOver() {
+        home(sample(), phone = Phone(null, over = false))
+        rule.runOnUiThread { ui.edit(Reminder(id = 9, name = "Eye drops", alert = Alert.FULL_SCREEN)) }
+        rule.onNodeWithText("Preview the alarm").performScrollTo()
+        rule.runOnUiThread { ui.say("Switch blocked? Open Remy’s app info, tap ⋮, then Allow restricted settings") }
+        shot("form-over")
+    }
+
     @Test fun other() {
         home(sample())
         rule.runOnUiThread { ui.edit(Reminder(id = 9, name = "Call the bank", category = Category.OTHER, ownIcon = "phone")) }

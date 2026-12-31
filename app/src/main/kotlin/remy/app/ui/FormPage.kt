@@ -2,6 +2,7 @@ package remy.app.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -61,7 +62,7 @@ private val EVERY = listOf(2, 3, 4, 6, 8, 12)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FormPage(ui: Ui, view: View) = Column(Modifier.fillMaxSize().imePadding()) {
+fun FormPage(ui: Ui, view: View, phone: Phone) = Column(Modifier.fillMaxSize().imePadding()) {
     val d = ui.draft
     val focus = LocalFocusManager.current
     fun set(f: Reminder.() -> Reminder) { ui.draft = ui.draft.f() }
@@ -159,7 +160,7 @@ fun FormPage(ui: Ui, view: View) = Column(Modifier.fillMaxSize().imePadding()) {
             }
             if (d.repeat == Repeat.HOURS) Txt(d.inOrder().joinToString { clock(it) }, 15f, Modifier.padding(horizontal = 4.dp), color = Muted)
         }
-        HowToRemind(ui, view, d, ::set)
+        HowToRemind(ui, view, phone, d, ::set)
         if (d.id != 0L) Pill("Delete reminder", Modifier.fillMaxWidth(), 56.dp, edge = Edge, size = 17f) { ui.delete() }
     }
     val named = d.name.isNotBlank()
@@ -176,7 +177,7 @@ fun FormPage(ui: Ui, view: View) = Column(Modifier.fillMaxSize().imePadding()) {
 private fun Reminder.inOrder() = List(24 / everyHours) { (times.first() + it * everyHours * 60) % (24 * 60) }
 
 @Composable
-private fun ColumnScope.HowToRemind(ui: Ui, view: View, d: Reminder, set: (Reminder.() -> Reminder) -> Unit) = Section("How to remind you") {
+private fun ColumnScope.HowToRemind(ui: Ui, view: View, phone: Phone, d: Reminder, set: (Reminder.() -> Reminder) -> Unit) = Section("How to remind you") {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Alert.entries.forEach { a ->
             val on = d.alert == a
@@ -189,6 +190,18 @@ private fun ColumnScope.HowToRemind(ui: Ui, view: View, d: Reminder, set: (Remin
         }
     }
     val note = d.alert == Alert.NOTIFICATION
+    val activity = LocalActivity.current
+    val allowOver = rememberAllowOver(ui)
+    if (!note && !(phone.full && phone.over)) Row(
+        Modifier.fillMaxWidth().card(edge = Edge).tap(wide = true) {
+            if (phone.full) allowOver()
+            else if (activity?.go(fullScreenSettings(activity)) != true) ui.say("Look for full-screen notifications in the phone’s settings")
+        }.padding(16.dp, 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+    ) {
+        Ico("phone", 26.dp, look.accent)
+        if (phone.full) Words("Also open while I use the phone", "Without this, it only fills a locked screen. Tap to allow")
+        else Words("Alarms can’t fill the screen", "Your phone is blocking it. Tap to allow")
+    }
     Column(Modifier.fillMaxWidth().card()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 14.dp), Arrangement.spacedBy(12.dp)) {
             Column {

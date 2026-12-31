@@ -1,5 +1,6 @@
 package remy.app
 
+import android.app.KeyguardManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -16,6 +17,7 @@ import android.os.PowerManager
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.provider.Settings as AndroidSettings
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +68,7 @@ object Ring {
 
     fun reshow(context: Context) {
         val rows = rows(context.store.book.value)
-        if (rows.isNotEmpty()) Notifier(context).run { post(null, NOTE_ID, alarm(rows, TimeZoneContext.System.currentTimeZone(), context.store.settings.value.hideNames)) }
+        if (rows.isNotEmpty()) Notifier(context).run { post(null, NOTE_ID, alarm(rows, TimeZoneContext.System.currentTimeZone(), context.store.settings.value.hideNames, quiet = AlarmActivity.visible)) }
     }
 
     /** Stops ringing, and leaves a notification for each unanswered dose. */
@@ -89,13 +91,29 @@ class RingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val rows = Ring.rows(store.book.value)
         val hide = store.settings.value.hideNames
+        // Android only fills the screen by itself when the phone is locked. While it is in use the app has to
+        // open the alarm, which needs the person's permission, and stays out of the way of a phone call.
+        val open = rows.isNotEmpty() && !AlarmActivity.visible && AndroidSettings.canDrawOverlays(this) && !getSystemService(AudioManager::class.java).inCall
+        val quiet = AlarmActivity.visible || (open && inUse())
         // Android insists on this call even when there is nothing left to ring.
-        val note = if (rows.isEmpty()) Notifier(this).idle() else Notifier(this).alarm(rows, TimeZoneContext.System.currentTimeZone(), hide)
+        val note = if (rows.isEmpty()) Notifier(this).idle() else Notifier(this).alarm(rows, TimeZoneContext.System.currentTimeZone(), hide, quiet)
         if (Build.VERSION.SDK_INT >= 34) startForeground(NOTE_ID, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
         else startForeground(NOTE_ID, note)
         if (rows.isEmpty()) {
             stopSelf()
             return START_NOT_STICKY
+        }
+        if (open) {
+            try {
+                startActivity(alarmScreen(this))
+            } catch (e: RuntimeException) {
+                Log.e("remy", "Could not open the alarm", e)
+            }
+            // If the phone blocked it after all, the notification pops up instead.
+            if (quiet) scope.launch {
+                delay(2000)
+                if (!AlarmActivity.visible) Ring.reshow(this@RingService)
+            }
         }
         if (sound == null) {
             sound = Sound(this, store.settings.value, scope).also { it.start() }
@@ -116,12 +134,16 @@ class RingService : Service() {
         return START_NOT_STICKY
     }
 
+    private fun inUse() = getSystemService(PowerManager::class.java).isInteractive && !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
     override fun onDestroy() {
         sound?.stop()
         scope.cancel()
         super.onDestroy()
     }
 }
+
+private val AudioManager.inCall get() = mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
 
 /** The ringing itself: the phone's own alarm sound, on the alarm volume, plus vibration. */
 class Sound(private val context: Context, private val settings: Settings, private val scope: CoroutineScope) {
@@ -136,9 +158,8 @@ class Sound(private val context: Context, private val settings: Settings, privat
     fun start() {
         awake.acquire((settings.ringFor + 1) * 60_000L)
         val muted = audio.ringerMode != AudioManager.RINGER_MODE_NORMAL
-        val inCall = audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION
         if (settings.ringInSilent || audio.ringerMode != AudioManager.RINGER_MODE_SILENT) vibrate()
-        if ((muted && !settings.ringInSilent) || inCall) return
+        if ((muted && !settings.ringInSilent) || audio.inCall) return
         audio.requestAudioFocus(focus)
         // The phone's own sound can't always be read before the first unlock, so the app carries a spare.
         val choices = listOf(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), Uri.parse("android.resource://${context.packageName}/${R.raw.chime}"))

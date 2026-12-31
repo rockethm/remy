@@ -133,7 +133,7 @@ fun Home(ui: Ui, view: View, phone: Phone) = Box(Modifier.fillMaxSize().backgrou
                     Modifier.fillMaxSize().graphicsLayer { translationX = (tab.ordinal + 1 - strip.value) * (size.width + GAP.toPx()) }
                         .background(look.background).then(if (ui.preview == null) Modifier else Modifier.clearAndSetSemantics {}),
                 ) {
-                    if (column == Side.SETTINGS) SettingsPage(ui, view, phone) else FormPage(ui, view)
+                    if (column == Side.SETTINGS) SettingsPage(ui, view, phone) else FormPage(ui, view, phone)
                 }
             }
             var lines by remember { mutableStateOf<List<AlarmLine>?>(null) }
@@ -242,7 +242,7 @@ private fun BoxScope.Dock(ui: Ui, view: View, backdrop: Backdrop, away: Boolean,
 private fun BoxScope.Toast(ui: Ui, above: Int) {
     val m = ui.message ?: return
     LaunchedEffect(m) {
-        delay(4500)
+        delay(if (m.text.length > 50) 9000 else 4500)
         if (ui.message === m) ui.message = null
     }
     Row(

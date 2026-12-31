@@ -12,6 +12,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import remy.app.Alarms
 import remy.core.Alert
 import remy.core.Reminder
@@ -19,7 +23,11 @@ import remy.core.Reminder
 /** Something in the phone's settings that can delay or silence reminders, and the screen that fixes it. */
 class Problem(val icon: String, val title: String, val sub: String, val button: String, val fix: Intent?)
 
-class Phone(val problem: Problem?)
+/** [full]: alarms may fill a locked screen. [over]: they may also open while the phone is in use. */
+class Phone(val problem: Problem?, val full: Boolean = true, val over: Boolean = true)
+
+fun fullScreenSettings(context: Context) =
+    if (Build.VERSION.SDK_INT >= 34) Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}")) else null
 
 fun needsNotificationRequest(context: Context) =
     Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -29,6 +37,7 @@ fun checkPhone(context: Context, reminders: List<Reminder>): Phone {
     val app = Uri.parse("package:${context.packageName}")
     val notes = context.getSystemService(NotificationManager::class.java)
     val alarms = reminders.any { it.active && it.alert == Alert.FULL_SCREEN }
+    val full = Build.VERSION.SDK_INT < 34 || notes.canUseFullScreenIntent()
     val problem = when {
         !notes.areNotificationsEnabled() -> Problem(
             "bell", "Reminders can’t show", "Notifications are turned off for this app", "Allow notifications",
@@ -38,20 +47,33 @@ fun checkPhone(context: Context, reminders: List<Reminder>): Phone {
             "clock", "Reminders may be late", "Exact alarms are turned off for this app", "Allow exact alarms",
             if (Build.VERSION.SDK_INT >= 31) Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, app) else null,
         )
+        alarms && !full -> Problem(
+            "phone", "Alarms can’t fill the screen", "They would show as a notification instead", "Allow full-screen alarms",
+            fullScreenSettings(context),
+        )
         !context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName) -> Problem(
             "battery", "Reminders may be late", "Battery limits can delay this app", "Turn off battery limits",
             Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, app),
-        )
-        Build.VERSION.SDK_INT >= 34 && !notes.canUseFullScreenIntent() -> Problem(
-            "phone", "Alarms can’t fill the screen", "They would show as a notification instead", "Allow full-screen alarms",
-            Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, app),
         )
         alarms && context.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM) == 0 -> Problem(
             "sound", "Alarms will be silent", "The phone’s alarm volume is at zero", "Open sound settings", Intent(Settings.ACTION_SOUND_SETTINGS),
         )
         else -> null
     }
-    return Phone(problem)
+    return Phone(problem, full, Settings.canDrawOverlays(context))
+}
+
+/** Opens the settings page for alarms while the phone is in use, and explains what to do if Android blocks the switch there. */
+@Composable
+fun rememberAllowOver(ui: Ui): () -> Unit {
+    val context = LocalContext.current
+    val page = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (!Settings.canDrawOverlays(context)) ui.say("Switch blocked? Open Remy’s app info, tap ⋮, then Allow restricted settings")
+    }
+    return {
+        if (runCatching { page.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) }.isFailure)
+            ui.say("Look for “Appear on top” in the phone’s settings")
+    }
 }
 
 /** Not every phone has every settings page. */

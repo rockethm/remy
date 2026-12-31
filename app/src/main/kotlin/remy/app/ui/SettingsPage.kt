@@ -98,7 +98,10 @@ fun SettingsPage(ui: Ui, view: View, phone: Phone) = Column(
         Line()
         SwitchRow("lock", "Hide names on lock screen", "Shows only “Reminder” when your phone hides private content", s.hideNames) { ui.setting { it.copy(hideNames = !it.hideNames) } }
     }
+    val allowOver = rememberAllowOver(ui)
     Group("Full-screen alarms") {
+        SwitchRow("phone", "Open while I use the phone", "Needs “Appear on top” in the phone’s settings", phone.over, allowOver)
+        Line()
         SwitchRow("sound", "Ring in silent mode", "Even when the phone is muted", s.ringInSilent) { ui.setting { it.copy(ringInSilent = !it.ringInSilent) } }
         Line()
         SwitchRow("bars", "Get louder slowly", "Starts quiet, then builds up", s.louder) { ui.setting { it.copy(louder = !it.louder) } }

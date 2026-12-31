@@ -24,6 +24,22 @@ import remy.core.Engine
 
 /** The alarm over the lock screen. It closes by itself when there is nothing left to answer. */
 class AlarmActivity : ComponentActivity() {
+    companion object {
+        /** Whether the alarm is on the screen right now. */
+        var visible = false
+            private set
+    }
+
+    override fun onStart() {
+        super.onStart()
+        visible = true
+    }
+
+    override fun onStop() {
+        visible = false
+        super.onStop()
+    }
+
     private var answered by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {

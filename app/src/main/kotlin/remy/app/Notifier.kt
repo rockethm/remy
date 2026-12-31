@@ -17,9 +17,13 @@ import remy.core.clock
 
 private const val REMINDERS = "reminders"
 private const val ALARMS = "alarms"
+private const val ON_SCREEN = "on-screen"
 
 fun Dose.dueMinute(zone: TimeZone) = dueAt(zone).toLocalDateTime(zone).let { it.hour * 60 + it.minute }
 val Reminder.verb get() = if (isMed) "Take" else "Done"
+
+fun alarmScreen(context: Context): Intent =
+    Intent(context, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
 
 class Notifier(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
@@ -32,6 +36,8 @@ class Notifier(private val context: Context) {
                 setSound(null, null)
                 enableVibration(false)
             },
+            // Doesn't pop up, so it can't cover the alarm screen.
+            NotificationChannel(ON_SCREEN, "Alarms already on the screen", NotificationManager.IMPORTANCE_LOW),
         ))
     }
 
@@ -62,16 +68,13 @@ class Notifier(private val context: Context) {
         post(tag(d.id), 0, n)
     }
 
-    fun alarm(rows: List<Pair<Reminder, Dose>>, zone: TimeZone, hide: Boolean): Notification {
+    fun alarm(rows: List<Pair<Reminder, Dose>>, zone: TimeZone, hide: Boolean, quiet: Boolean = false): Notification {
         val ids = rows.map { it.second.id }
         val (r, d) = rows.first()
         val title = if (rows.size == 1) r.name else "${rows.size} reminders"
         val text = clock(d.dueMinute(zone)) + (if (rows.size > 1) " · " + rows.joinToString { it.first.name } else if (r.detail.isEmpty()) "" else " · ${r.detail}")
-        val screen = PendingIntent.getActivity(
-            context, 1, Intent(context, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        return base(ALARMS, title, text, hide)
+        val screen = PendingIntent.getActivity(context, 1, alarmScreen(context), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return base(if (quiet) ON_SCREEN else ALARMS, title, text, hide)
             .setCategory(Notification.CATEGORY_ALARM)
             .setOngoing(true).setContentIntent(screen).setFullScreenIntent(screen, true)
             .setDeleteIntent(send(RESHOW, ids))

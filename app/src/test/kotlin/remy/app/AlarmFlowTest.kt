@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Intent
+import android.os.PowerManager
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
@@ -20,6 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowSettings
 import remy.core.Alert
 import remy.core.Reminder
 import remy.core.Status
@@ -107,6 +109,32 @@ class AlarmFlowTest {
         assertTrue(shadowOf(service.get()).isStoppedBySelf)
         service.destroy()
         Unit
+    }
+
+    /** Rings with the phone unlocked and in use, and returns the service. */
+    private fun ringInUse(over: Boolean): RingService {
+        ShadowSettings.setCanDrawOverlays(over)
+        shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(true)
+        due(Reminder(name = "Eye drops", alert = Alert.FULL_SCREEN))
+        runBlocking { store.wake() }
+        return Robolectric.buildService(RingService::class.java, shadowOf(app as Application).nextStartedService).create().startCommand(0, 1).get()
+    }
+
+    @Test fun `with permission an alarm opens while the phone is in use`() {
+        val service = ringInUse(over = true)
+        assertEquals(AlarmActivity::class.java.name, shadowOf(app as Application).nextStartedActivity.component!!.className)
+        assertEquals("on-screen", shadowOf(service).lastForegroundNotification.channelId)
+        // It never opened here, as if the phone had blocked it, so the notification has to pop up.
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3))
+        assertEquals("alarms", notes.allNotifications.last().channelId)
+        service.onDestroy()
+    }
+
+    @Test fun `without permission an alarm pops up as a notification`() {
+        val service = ringInUse(over = false)
+        assertNull(shadowOf(app as Application).nextStartedActivity)
+        assertEquals("alarms", shadowOf(service).lastForegroundNotification.channelId)
+        service.onDestroy()
     }
 
     @Test fun `an unanswered alarm leaves a notification`() = runBlocking {
