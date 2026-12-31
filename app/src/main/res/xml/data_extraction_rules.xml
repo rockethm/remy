@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing leaves the phone by itself. "Back up to a file" in Settings is the way out. -->
+<data-extraction-rules>
+    <cloud-backup><exclude domain="root" /><exclude domain="device_root" /></cloud-backup>
+    <device-transfer><exclude domain="root" /><exclude domain="device_root" /></device-transfer>
+</data-extraction-rules>

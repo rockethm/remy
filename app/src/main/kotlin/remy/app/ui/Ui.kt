@@ -1,0 +1,125 @@
+package remy.app.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import remy.app.Store
+import remy.app.dueMinute
+import remy.core.Book
+import remy.core.Dose
+import remy.core.Engine
+import remy.core.History
+import remy.core.Reminder
+import remy.core.Settings
+import remy.core.Status
+import remy.core.clock
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+enum class Tab(val label: String, val icon: String) { TODAY("Today", "today"), REMINDERS("Reminders", "bell"), HISTORY("History", "bars") }
+
+/** Pages that open as a new column, right beside the tab they came from. */
+enum class Side { SETTINGS, FORM }
+
+class Message(val text: String, val undo: (() -> Unit)? = null)
+
+/** The time being picked: its place in the list of times, and its value. */
+data class Picking(val place: Int, val minute: Int)
+
+/** Everything a page needs to draw, at one moment. */
+class View(val book: Book, val settings: Settings, val now: Instant, val zone: TimeZone, val today: LocalDate) {
+    val history = History(book, today, now, zone)
+    val reminders = book.reminders.filter { !it.deleted }
+}
+
+/** What the person is looking at, and what their taps do. */
+class Ui(private val store: Store) {
+    var tab by mutableStateOf(Tab.TODAY)
+    var side by mutableStateOf<Side?>(null)
+    /** The column that was open last. It stays drawn until the view has moved away from it. */
+    var lastSide by mutableStateOf<Side?>(null)
+    var draft by mutableStateOf(Reminder())
+    var picking by mutableStateOf<Picking?>(null)
+    var preview by mutableStateOf<List<AlarmLine>?>(null)
+    var message by mutableStateOf<Message?>(null)
+    /** Goes up each time the app comes back to the front, to look at the phone's settings again. */
+    var visits by mutableIntStateOf(0)
+
+    fun open(s: Side) {
+        side = s
+        lastSide = s
+        message = null
+    }
+
+    fun close() {
+        side = null
+        picking = null
+    }
+
+    fun say(text: String, undo: (() -> Unit)? = null) { message = Message(text, undo) }
+
+    fun setting(f: (Settings) -> Settings) = store.set(f)
+
+    /** Changes one dose, and offers to put it back the way it was. */
+    private fun act(d: Dose, text: String, f: Engine.(Book) -> Book) {
+        store.edit(f)
+        say(text) { store.edit { b -> b.copy(doses = b.doses.map { if (it.id == d.id) d else it }) } }
+    }
+
+    fun toggle(d: Dose, r: Reminder, tell: Boolean = true) {
+        val open = d.status != Status.DONE
+        val f: Engine.(Book) -> Book = { if (open) done(it, listOf(d.id)) else reopen(it, listOf(d.id)) }
+        if (tell) act(d, if (open) "${r.name} done" else "${r.name} not done", f) else store.edit(f)
+    }
+
+    fun snooze(d: Dose, r: Reminder) {
+        val zone = TimeZone.currentSystemDefault()
+        val after = Engine(Clock.System.now(), zone).snooze(Book(doses = listOf(d)), listOf(d.id), r.snooze).doses.single()
+        act(d, "Snoozed to ${clock(after.dueMinute(zone))}") { snooze(it, listOf(d.id), r.snooze) }
+    }
+
+    fun turn(r: Reminder) = store.edit { turn(it, r.id, !r.on) }
+
+    fun new(s: Settings) {
+        draft = Reminder(alert = s.defaultAlert, snooze = s.snooze)
+        open(Side.FORM)
+    }
+
+    fun edit(r: Reminder) {
+        draft = r
+        open(Side.FORM)
+    }
+
+    fun save(): Boolean {
+        val r = draft.copy(name = draft.name.trim())
+        if (r.name.isEmpty()) {
+            say("Give the reminder a name first")
+            return false
+        }
+        store.edit { save(it, r) }
+        close()
+        say("${r.name} saved")
+        return true
+    }
+
+    fun delete() {
+        val r = draft
+        val before = store.book.value ?: return
+        store.edit { delete(it, r.id) }
+        close()
+        say("${r.name} deleted") {
+            store.edit { b ->
+                b.copy(
+                    reminders = b.reminders.map { x -> before.reminder(r.id).takeIf { x.id == r.id } ?: x },
+                    doses = b.doses.filter { it.reminderId != r.id } + before.doses.filter { it.reminderId == r.id }.let { old ->
+                        val taken = b.doses.filter { it.reminderId != r.id }.mapTo(HashSet()) { it.id }
+                        old.filter { it.id !in taken }
+                    },
+                )
+            }
+        }
+    }
+}
