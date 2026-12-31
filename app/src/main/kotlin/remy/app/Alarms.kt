@@ -52,22 +52,26 @@ fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val store = context.store
-        val ids = intent.getLongArrayExtra(IDS)?.toList().orEmpty()
         val pending = goAsync()
         store.scope.launch {
             try {
-                when (intent.action) {
-                    TAKE -> store.change { done(it, ids) }
-                    SKIP -> store.change { skip(it, ids) }
-                    SNOOZE -> store.change { snooze(it, ids, intent.getIntExtra(MINUTES, 10)) }
-                    RESHOW -> Ring.reshow(context)
-                    else -> store.wake()
-                }
+                handle(store, context, intent)
             } catch (e: Exception) {
                 store.log("Could not handle ${intent.action}", e)
             } finally {
                 pending.finish()
             }
         }
+    }
+}
+
+internal suspend fun handle(store: Store, context: Context, intent: Intent) {
+    val ids = intent.getLongArrayExtra(IDS)?.toList().orEmpty()
+    when (intent.action) {
+        TAKE -> store.change { done(it, ids) }
+        SKIP -> store.change { skip(it, ids) }
+        SNOOZE -> store.change { snooze(it, ids, intent.getIntExtra(MINUTES, 10)) }
+        RESHOW -> Ring.reshow(context)
+        else -> store.wake()
     }
 }

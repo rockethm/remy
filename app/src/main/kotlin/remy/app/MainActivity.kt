@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import remy.app.ui.Home
 import remy.app.ui.LocalLook
@@ -64,7 +65,7 @@ class MainActivity : ComponentActivity() {
                     delay(60_000 - value.toEpochMilliseconds() % 60_000 + 20)
                 }
             }
-            val zone = TimeZone.currentSystemDefault()
+            val zone = TimeZoneContext.System.currentTimeZone()
             val today = now.toLocalDateTime(zone).date
             LaunchedEffect(today, ui.visits) { store.wake() }
             // The window stays plain until the data is there, which takes a few milliseconds.

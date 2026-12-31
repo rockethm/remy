@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import remy.app.Store
 import remy.app.dueMinute
 import remy.core.Book
@@ -76,7 +77,7 @@ class Ui(private val store: Store) {
     }
 
     fun snooze(d: Dose, r: Reminder) {
-        val zone = TimeZone.currentSystemDefault()
+        val zone = TimeZoneContext.System.currentTimeZone()
         val after = Engine(Clock.System.now(), zone).snooze(Book(doses = listOf(d)), listOf(d.id), r.snooze).doses.single()
         act(d, "Snoozed to ${clock(after.dueMinute(zone))}") { snooze(it, listOf(d.id), r.snooze) }
     }

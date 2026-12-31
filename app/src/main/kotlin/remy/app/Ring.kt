@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import remy.core.Book
 import remy.core.Dose
 import remy.core.Reminder
@@ -65,13 +66,13 @@ object Ring {
 
     fun reshow(context: Context) {
         val rows = rows(context.store.book.value)
-        if (rows.isNotEmpty()) Notifier(context).run { post(null, NOTE_ID, alarm(rows, TimeZone.currentSystemDefault(), context.store.settings.value.hideNames)) }
+        if (rows.isNotEmpty()) Notifier(context).run { post(null, NOTE_ID, alarm(rows, TimeZoneContext.System.currentTimeZone(), context.store.settings.value.hideNames)) }
     }
 
     /** Stops ringing, and leaves a notification for each unanswered dose. */
     fun leaveNotes(context: Context, silent: Boolean = true) {
         val store = context.store
-        val zone = TimeZone.currentSystemDefault()
+        val zone = TimeZoneContext.System.currentTimeZone()
         rows(store.book.value).forEach { (r, d) -> Notifier(context).show(r, d, zone, store.settings.value.hideNames, silent) }
         clear()
     }
@@ -89,7 +90,7 @@ class RingService : Service() {
         val rows = Ring.rows(store.book.value)
         val hide = store.settings.value.hideNames
         // Android insists on this call even when there is nothing left to ring.
-        val note = if (rows.isEmpty()) Notifier(this).idle() else Notifier(this).alarm(rows, TimeZone.currentSystemDefault(), hide)
+        val note = if (rows.isEmpty()) Notifier(this).idle() else Notifier(this).alarm(rows, TimeZoneContext.System.currentTimeZone(), hide)
         if (Build.VERSION.SDK_INT >= 34) startForeground(NOTE_ID, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
         else startForeground(NOTE_ID, note)
         if (rows.isEmpty()) {

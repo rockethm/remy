@@ -77,6 +77,7 @@ import androidx.core.content.res.ResourcesCompat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import remy.app.R
 import remy.core.clock
@@ -125,7 +126,7 @@ fun AlarmScreen(
             delay(1000)
         }
     }
-    val again = (now + mins.minutes).toLocalDateTime(TimeZone.currentSystemDefault()).let { clock(it.hour * 60 + it.minute) }
+    val again = (now + mins.minutes).toLocalDateTime(TimeZoneContext.System.currentTimeZone()).let { clock(it.hour * 60 + it.minute) }
 
     Column(
         Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = top + fit(12, 4f, 40), bottom = bottom + fit(10, 2.5f, 24)),

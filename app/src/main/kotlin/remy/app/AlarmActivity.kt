@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import remy.app.ui.AlarmLine
 import remy.app.ui.AlarmScreen
 import remy.core.Alert
@@ -43,7 +44,7 @@ class AlarmActivity : ComponentActivity() {
             val shown = remember { arrayOf(rows) }
             if (rows.isNotEmpty() && !answered) shown[0] = rows
             if (shown[0].isEmpty()) return@setContent
-            val zone = TimeZone.currentSystemDefault()
+            val zone = TimeZoneContext.System.currentTimeZone()
             val lines = shown[0].map { (r, d) -> AlarmLine(d.id, r.name, r.detail, r.isMed, d.dueMinute(zone)) }
             Themed {
                 key(lines.map { it.key }) {

@@ -9,6 +9,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -69,8 +70,21 @@ fun type(size: Float, weight: Int = 400, color: Color = Ink, line: Float = 1.35f
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
 )
 
+/** The height of the font's own line. Android won't draw a line closer than this. */
+private const val NATURAL = 1.303f
+
 @Composable
 fun Txt(
     text: String, size: Float, modifier: Modifier = Modifier, weight: Int = 400, color: Color = Ink, line: Float = 1.35f,
     spacing: Float = 0f, align: TextAlign = TextAlign.Unspecified, maxLines: Int = Int.MAX_VALUE,
-) = BasicText(text, modifier, type(size, weight, color, line, spacing, align), maxLines = maxLines, overflow = if (maxLines == 1) TextOverflow.Ellipsis else TextOverflow.Clip)
+) = BasicText(
+    text, if (line < NATURAL) modifier.trim((NATURAL - line) * size) else modifier, type(size, weight, color, maxOf(line, NATURAL), spacing, align),
+    maxLines = maxLines, overflow = if (maxLines == 1) TextOverflow.Ellipsis else TextOverflow.Clip,
+)
+
+/** Takes the extra space of a tight line off the outside, half above and half below. */
+private fun Modifier.trim(by: Float) = layout { text, limits ->
+    val p = text.measure(limits)
+    val cut = by.sp.roundToPx().coerceAtMost(p.height)
+    layout(p.width, p.height - cut) { p.place(0, -cut / 2) }
+}

@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -8,7 +9,7 @@ plugins {
 
 android {
     namespace = "remy.app"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         applicationId = "io.github.rockethm.remy"
@@ -17,8 +18,19 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+    // Signs release builds when local.properties names a key. The key itself never goes into git.
+    val local = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
+    val key = local.getProperty("signing.file")?.let { path ->
+        signingConfigs.create("release") {
+            storeFile = file(path)
+            storePassword = local.getProperty("signing.password")
+            keyAlias = local.getProperty("signing.alias")
+            keyPassword = local.getProperty("signing.password")
+        }
+    }
     buildTypes {
         release {
+            signingConfig = key
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
@@ -44,6 +56,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.androidx.core)
     implementation(libs.room.runtime)
+    implementation(libs.sqlite.framework)
     ksp(libs.room.compiler)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
@@ -73,3 +86,6 @@ androidComponents.onVariants { variant ->
     }
     tasks.matching { it.name == "package$name" || it.name == "bundle$name" }.configureEach { dependsOn(check) }
 }
+
+// The database layout of every version is kept in git, so that later versions can test moving old data over.
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }

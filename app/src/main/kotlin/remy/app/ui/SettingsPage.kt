@@ -96,7 +96,7 @@ fun SettingsPage(ui: Ui, view: View, phone: Phone) = Column(
             ui.setting { it.copy(snooze = SNOOZES.after(it.snooze)) }
         }
         Line()
-        SwitchRow("lock", "Hide names on lock screen", "When your phone hides private notifications, ours say only “Reminder”", s.hideNames) { ui.setting { it.copy(hideNames = !it.hideNames) } }
+        SwitchRow("lock", "Hide names on lock screen", "Shows only “Reminder” when your phone hides private content", s.hideNames) { ui.setting { it.copy(hideNames = !it.hideNames) } }
     }
     Group("Full-screen alarms") {
         SwitchRow("sound", "Ring in silent mode", "Even when the phone is muted", s.ringInSilent) { ui.setting { it.copy(ringInSilent = !it.ringInSilent) } }

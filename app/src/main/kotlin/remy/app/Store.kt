@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import remy.core.Backup
 import remy.core.Book
 import remy.core.Engine
@@ -45,7 +46,7 @@ class Store(private val context: Context) {
     private val _settings = MutableStateFlow(Backup.readSettings(prefs.getString("json", null)))
     val settings: StateFlow<Settings> = _settings
 
-    private fun engine() = Engine(Clock.System.now(), TimeZone.currentSystemDefault())
+    private fun engine() = Engine(Clock.System.now(), TimeZoneContext.System.currentTimeZone())
     private suspend fun loaded() = _book.value ?: db.book().load().also { _book.value = it }
 
     fun set(f: (Settings) -> Settings) {
@@ -61,7 +62,7 @@ class Store(private val context: Context) {
         _book.value = fired.book
         // Alarm and alert before saving: if saving fails, a repeated alert is better than a lost one.
         Alarms.set(context, e.nextWake(fired.book))
-        val zone = TimeZone.currentSystemDefault()
+        val zone = TimeZoneContext.System.currentTimeZone()
         fired.notify.forEach { d -> fired.book.reminder(d.reminderId)?.let { notifier.show(it, d, zone, settings.value.hideNames) } }
         if (fired.ring.isNotEmpty()) Ring.start(context, fired.ring.map { it.id })
         db.book().save(old, fired.book)
@@ -95,7 +96,7 @@ class Store(private val context: Context) {
         set { b.settings }
         // What was missed since the backup was made should not all alert at once.
         change { book ->
-            leave(fill(book), fill(book).doses.filter { it.status == Status.OPEN && it.dueAt(TimeZone.currentSystemDefault()) < Clock.System.now() }.map { it.id })
+            leave(fill(book), fill(book).doses.filter { it.status == Status.OPEN && it.dueAt(TimeZoneContext.System.currentTimeZone()) < Clock.System.now() }.map { it.id })
         }
     }
 
