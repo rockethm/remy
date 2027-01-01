@@ -2,6 +2,10 @@
 
 Each version has a section here. It becomes the text of its release, and the app shows its first line.
 
+## 0.1.9
+
+The day and time buttons of a reminder now show that you can tap them to change them.
+
 ## 0.1.8
 
 Reminders that come only once: pick a day and a time, and Remy reminds you then.

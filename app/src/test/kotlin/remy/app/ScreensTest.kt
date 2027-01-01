@@ -360,6 +360,8 @@ class ScreensTest {
         rule.onNodeWithText("Full-screen alarm").performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(listOf(480, 1260), ui.draft.times)
+        rule.onNodeWithText("Add time").performScrollTo()
+        shot("form-times")
         assertEquals(1.5, ui.draft.amount, 0.0)
         shot("form-alarm")
         rule.onNodeWithText("Preview the alarm").performScrollTo().performClick()
@@ -381,6 +383,9 @@ class ScreensTest {
         assertEquals(LocalDate(2027, 1, 1), ui.draft.date)
         rule.onNodeWithText("Add time").assertDoesNotExist()
         shot("once")
+        store.set { it.copy(light = true) }
+        shot("once-light")
+        store.set { it.copy(light = false) }
         rule.onNodeWithContentDescription("Change the date").performClick()
         shot("once-date")
         rule.onNodeWithText("In a week").performClick()
