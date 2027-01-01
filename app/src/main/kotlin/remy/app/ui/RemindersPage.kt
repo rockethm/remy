@@ -25,7 +25,7 @@ import remy.core.describe
 fun RemindersPage(ui: Ui, view: View, scroll: ScrollState) = Page(scroll) {
     Title("Reminders", Modifier.padding(horizontal = 4.dp))
     if (view.reminders.isEmpty()) {
-        Txt("Your reminders will be listed here. Tap + to add one.", 16f, Modifier.padding(horizontal = 4.dp), color = Muted)
+        Txt("Your reminders will be listed here. Tap + to add one.", 16f, Modifier.padding(horizontal = 4.dp), color = look.muted)
         return@Page
     }
     Rows(view.reminders, { it.id }) { r ->
@@ -34,14 +34,14 @@ fun RemindersPage(ui: Ui, view: View, scroll: ScrollState) = Page(scroll) {
                 Modifier.weight(1f).tap(wide = true) { ui.edit(r) }.padding(start = 16.dp, end = 12.dp, top = 15.dp, bottom = 15.dp),
                 Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
             ) {
-                Ico(r.icon, 26.dp, if (r.on) look.accent else Faint)
+                Ico(r.icon, 26.dp, if (r.on) look.accentLine else look.faint)
                 Column(Modifier.weight(1f)) {
                     Txt(r.name, 17f, weight = 500)
-                    Txt(r.describe(), 15f, color = Muted)
-                    Txt(if (r.alert == Alert.FULL_SCREEN) "Full-screen alarm" else "Notification", 15f, color = Muted)
+                    Txt(r.describe(), 15f, color = look.muted)
+                    Txt(if (r.alert == Alert.FULL_SCREEN) "Full-screen alarm" else "Notification", 15f, color = look.muted)
                 }
             }
-            Spacer(Modifier.size(1.dp, 36.dp).background(Track))
+            Spacer(Modifier.size(1.dp, 36.dp).background(look.rail))
             Box(
                 Modifier.tap("${r.name} on", role = Role.Switch) { ui.turn(r) }.semantics { toggleableState = ToggleableState(r.on) }
                     .padding(start = 14.dp, end = 16.dp, top = 24.dp, bottom = 24.dp),

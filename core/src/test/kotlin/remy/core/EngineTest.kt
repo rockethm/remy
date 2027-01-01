@@ -15,7 +15,7 @@ class EngineTest {
     private val zone = TimeZone.of("America/Sao_Paulo")
     private fun t(s: String) = LocalDateTime.parse(s).toInstant(zone)
     private fun at(s: String, z: TimeZone = zone) = Engine(LocalDateTime.parse(s).toInstant(z), z)
-    private val pill = Reminder(name = "Losartan", times = listOf(480, 1200), alert = Alert.FULL_SCREEN)
+    private val pill = Reminder(name = "Losartan", category = Category.MED, times = listOf(480, 1200), alert = Alert.FULL_SCREEN)
     private val walk = Reminder(name = "Walk", category = Category.MOVE, times = listOf(480), nag = true, snooze = 10)
 
     // Thursday, December 31
@@ -75,6 +75,63 @@ class EngineTest {
         assertEquals(t("2027-01-01T00:06"), e.nextWake(b))
         val g = at("2027-01-01T00:06").fire(b)
         assertEquals(LocalDate(2026, 12, 31), g.ring.single().date)
+    }
+
+    @Test fun `snoozed before it rings, past midnight, it still counts for its own day`() {
+        val r = pill.copy(times = listOf(480, 1320))
+        var b = at("2026-12-31T08:00").fire(at("2026-12-30T23:00").save(Book(), r)).book
+        b = at("2026-12-31T08:01").done(b, b.doses.filter { it.minute == 480 }.map { it.id })
+        val id = b.doses.first { it.minute == 1320 }.id
+        b = at("2026-12-31T14:00").snooze(b, listOf(id), 150)
+        assertEquals(t("2027-01-01T00:30"), at("2026-12-31T14:00").nextWake(b))
+        // Nothing rings at the old time.
+        assertTrue(at("2026-12-31T22:00").fire(b).let { it.ring.isEmpty() && it.notify.isEmpty() })
+
+        val e = at("2027-01-01T00:10")
+        b = e.fill(b)
+        val new = LocalDate(2027, 1, 1)
+        var h = History(b, new, t("2027-01-01T00:10"), zone)
+        assertEquals(listOf(id), h.carried.map { it.id })
+        assertTrue(h.isOver(h.carried.single()))
+        assertEquals(listOf(480, 1320), h.on(new).map { it.minute })
+        assertTrue(h.on(new).all { it.date == new })
+        assertEquals(Level.SOME, h.level(LocalDate(2026, 12, 31)))
+
+        val f = at("2027-01-01T00:30").fire(b)
+        assertEquals(LocalDate(2026, 12, 31), f.ring.single().date)
+        b = at("2027-01-01T00:31").done(f.book, listOf(id))
+        h = History(b, new, t("2027-01-01T00:31"), zone)
+        assertEquals(Level.ALL, h.level(LocalDate(2026, 12, 31)))
+        assertEquals(Level.NONE, h.level(new))
+        assertEquals(1, h.streak())
+        // The day after, it is gone from Today.
+        assertTrue(History(b, LocalDate(2027, 1, 2), t("2027-01-02T00:10"), zone).carried.isEmpty())
+    }
+
+    @Test fun `a streak waits for a dose snoozed past midnight`() {
+        val r = pill.copy(times = listOf(1320))
+        var b = at("2026-12-30T22:00").fire(at("2026-12-29T23:00").save(Book(), r)).book
+        b = at("2026-12-30T22:01").done(b, b.doses.map { it.id })
+        b = at("2026-12-31T14:00").let { e -> e.fill(b).let { e.snooze(it, listOf(it.doses.last().id), 180) } }
+        fun streak(s: String) = at(s).let { e -> History(e.fill(b), e.today, t(s), zone).streak() }
+        assertEquals(1, streak("2027-01-01T00:30"))
+        assertEquals(0, streak("2027-01-01T01:30"))
+    }
+
+    @Test fun `an early snooze can be taken back, and follows edits`() {
+        val e = at("2026-12-31T14:00")
+        val b = e.fill(at("2026-12-30T23:00").save(Book(), pill.copy(times = listOf(1320))))
+        val ids = b.doses.map { it.id }
+        val s = e.snooze(b, ids, 30)
+        assertEquals(t("2026-12-31T22:00"), e.nextWake(e.unsnooze(s, ids)))
+        val r = s.reminders.single()
+        // Another name keeps the snooze. Another time replaces the dose, so that it can't come twice.
+        assertEquals(t("2026-12-31T22:30"), e.nextWake(e.save(s, r.copy(name = "New"))))
+        assertEquals(listOf(1260), e.save(s, r.copy(times = listOf(1260))).doses.map { it.minute })
+        assertTrue(e.turn(s, r.id, false).doses.isEmpty())
+        // Once its own time has passed, there is nothing to go back to.
+        val late = at("2026-12-31T22:10")
+        assertEquals(s, late.unsnooze(s, ids))
     }
 
     @Test fun `an alert found late is a notification, and an old one is silent`() {
@@ -171,6 +228,13 @@ class EngineTest {
         assertEquals(15, read.settings.snooze)
         assertThrows(IllegalArgumentException::class.java) { Backup.read("{}") }
         assertThrows(IllegalArgumentException::class.java) { Backup.read("hello") }
+    }
+
+    @Test fun `coral became orange`() {
+        val coral = Settings(accent = 0xFFFF7A66)
+        assertEquals(0xFFFF7A00, Backup.readSettings(Backup.writeSettings(coral)).accent)
+        assertEquals(0xFFFF7A00, Backup.read(Backup.write(Book(), coral)).settings.accent)
+        assertEquals(Settings().accent, Backup.readSettings(null).accent)
     }
 
     @Test fun `dose text`() {

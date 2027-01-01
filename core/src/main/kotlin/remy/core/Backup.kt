@@ -14,7 +14,15 @@ data class Settings(
     val accent: Long = 0xFFCDF24B,
     val black: Boolean = false,
     val labels: Boolean = true,
+    val light: Boolean = false,
+    /** The person allowed the app to go online, which it only does to look for updates. */
+    val online: Boolean = false,
+    /** Look for an update by itself, at most once a week, when the app is opened. */
+    val weekly: Boolean = false,
 )
+
+/** Orange took the place of coral in 0.1.6. */
+private fun Settings.current() = if (accent == 0xFFFF7A66) copy(accent = 0xFFFF7A00) else this
 
 @Serializable
 data class Backup(val version: Int = VERSION, val book: Book, val settings: Settings) {
@@ -36,10 +44,10 @@ data class Backup(val version: Int = VERSION, val book: Book, val settings: Sett
                 r.id > 0 && r.times.isNotEmpty() && r.times.all { it in 0 until DAY } && r.days.isNotEmpty() && r.days.all { it in 0..6 } &&
                     r.everyHours in 1..24 && r.snooze in 1..DAY
             }) { "Broken reminders" }
-            return b
+            return b.copy(settings = b.settings.current())
         }
 
         fun writeSettings(s: Settings) = json.encodeToString(Settings.serializer(), s)
-        fun readSettings(text: String?) = runCatching { json.decodeFromString(Settings.serializer(), text!!) }.getOrDefault(Settings())
+        fun readSettings(text: String?) = runCatching { json.decodeFromString(Settings.serializer(), text!!).current() }.getOrDefault(Settings())
     }
 }

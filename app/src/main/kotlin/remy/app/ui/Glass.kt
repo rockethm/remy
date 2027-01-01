@@ -6,6 +6,7 @@ import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
 import androidx.compose.foundation.border
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,10 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 
+/** The look of one pane: its [tint], a nearly [solid] version for phones that can't blur, and its [edge]. */
+@Immutable
+class Glass(val tint: Color, val solid: Color, val edge: Color, val blur: Float = 22f, val saturation: Float = 1.5f, val brightness: Float = 1f)
+
 /** What lies behind the frosted parts. [frame] goes up whenever the picture behind may have changed. */
 class Backdrop(val layer: GraphicsLayer) {
     var origin by mutableStateOf(Offset.Zero)
@@ -43,7 +48,7 @@ fun Modifier.behindGlass(b: Backdrop) = onPlaced { b.origin = it.positionInRoot(
  * Frosted glass over [b]. Android can blur live from version 12; older phones get a nearly solid panel.
  * [watch] reads the scrolling and sliding that should redraw the glass, and [shift] is how far the panel itself has slid down.
  */
-fun Modifier.glass(b: Backdrop, shape: Shape, dim: () -> Float = { 0f }, shift: () -> Float = { 0f }, watch: () -> Unit) = composed {
+fun Modifier.glass(b: Backdrop, look: Glass, shape: Shape, shade: Color = Color.Transparent, dim: () -> Float = { 0f }, shift: () -> Float = { 0f }, watch: () -> Unit) = composed {
     val blurred = rememberGraphicsLayer()
     var place by remember { mutableStateOf(Offset.Zero) }
     this
@@ -53,17 +58,20 @@ fun Modifier.glass(b: Backdrop, shape: Shape, dim: () -> Float = { 0f }, shift: 
             if (Build.VERSION.SDK_INT >= 31) {
                 b.frame
                 watch()
-                // CSS blur(22px) is a deviation of 22. Android's radius is about 1.73 times that.
-                val r = 22.dp.toPx() * 1.732f
+                // CSS blur(22px) is a deviation of 22 px. Android's radius is about 1.73 times that.
+                val r = look.blur.dp.toPx() * 1.732f
                 blurred.renderEffect = RenderEffect.createColorFilterEffect(
-                    ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.5f) }), RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP),
+                    ColorMatrixColorFilter(ColorMatrix().apply {
+                        setSaturation(look.saturation)
+                        postConcat(ColorMatrix().apply { setScale(look.brightness, look.brightness, look.brightness, 1f) })
+                    }), RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP),
                 ).asComposeRenderEffect()
                 val from = b.origin - place - Offset(0f, shift())
                 blurred.record { translate(from.x, from.y) { drawLayer(b.layer) } }
                 drawLayer(blurred)
-                drawRect(Color.Black, alpha = dim())
-                drawRect(Color(30, 30, 28), alpha = 0.6f)
-            } else drawRect(Color(27, 27, 25), alpha = 0.97f)
+                drawRect(shade, alpha = dim())
+                drawRect(look.tint)
+            } else drawRect(look.solid)
         }
-        .border(1.dp, Color.White.copy(alpha = 0.17f), shape)
+        .border(1.dp, look.edge, shape)
 }

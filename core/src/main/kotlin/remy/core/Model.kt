@@ -8,9 +8,10 @@ import kotlinx.datetime.toInstant
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
+/** In the order the form shows them. They are saved by name. */
 enum class Category(val label: String) {
-    MED("Medication"), WATER("Water"), MOVE("Exercise"), FOOD("Meal"), PLANTS("Plants"),
-    PET("Pet"), VISIT("Appointment"), SLEEP("Sleep"), OTHER("Other")
+    OTHER("General"), WATER("Water"), MOVE("Exercise"), FOOD("Meal"), SLEEP("Sleep"),
+    VISIT("Appointment"), MED("Medication"), PLANTS("Plants"), PET("Pet")
 }
 
 enum class DoseUnit { TABLET, CAPSULE, DROP, ML }
@@ -26,7 +27,7 @@ enum class Status { OPEN, DONE, SKIPPED }
 data class Reminder(
     val id: Long = 0,
     val name: String = "",
-    val category: Category = Category.MED,
+    val category: Category = Category.OTHER,
     /** The icon picked for [Category.OTHER]. */
     val ownIcon: String = "bell",
     val amount: Double = 1.0,
@@ -102,6 +103,9 @@ data class Book(
 const val DAY = 24 * 60
 
 fun clock(minute: Int): String = "${minute / 60 % 24}".padStart(2, '0') + ":" + "${minute % 60}".padStart(2, '0')
+
+/** A length of time in minutes, as in "45 min" or "1 h 30". */
+fun span(minutes: Int): String = if (minutes < 60) "$minutes min" else "${minutes / 60} h" + if (minutes % 60 > 0) " ${minutes % 60}" else ""
 
 val DAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 

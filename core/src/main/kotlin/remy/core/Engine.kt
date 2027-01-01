@@ -129,19 +129,28 @@ class Engine(private val now: Instant, private val zone: TimeZone) {
         it.copy(snoozedTo = until, againAt = until, alerted = true)
     }
 
+    /** Puts a dose that was snoozed early back to its own time, if that is still to come. */
+    fun unsnooze(book: Book, ids: Collection<Long>) = book.change(ids) {
+        if (it.status != Status.OPEN || it.scheduledAt(zone) <= now) return@change it
+        it.copy(snoozedTo = null, againAt = null, alerted = false)
+    }
+
     /** Left open on purpose: it stays on Today, but doesn't alert again. */
     fun leave(book: Book, ids: Collection<Long>) = book.change(ids) { it.copy(againAt = null, alerted = true) }
 
-    private fun Dose.ahead() = status == Status.OPEN && !alerted && dueAt(zone) > now
+    /** Its own time is still to come, also when it has been snoozed early. */
+    private fun Dose.ahead() = status == Status.OPEN && (!alerted || snoozedTo != null) && scheduledAt(zone) > now
 
-    /** Adds or replaces a reminder. What already happened today stays; the rest of today follows the new times. */
+    /** Adds or replaces a reminder. What already happened today stays; the rest of today follows the new times. An early snooze stays if its time does. */
     fun save(start: Book, draft: Reminder): Book {
         val book = fill(start)
         val r = if (draft.id == 0L) draft.copy(id = (book.reminders.maxOfOrNull { it.id } ?: 0) + 1) else draft
         val known = book.reminders.any { it.id == r.id }
         val next = book.copy(
             reminders = if (known) book.reminders.map { if (it.id == r.id) r else it } else book.reminders + r,
-            doses = book.doses.filterNot { it.reminderId == r.id && it.ahead() },
+            doses = book.doses.filterNot {
+                it.reminderId == r.id && it.ahead() && !(it.snoozedTo != null && r.active && r.fallsOn(it.date) && it.minute in r.allTimes)
+            },
         )
         if (!r.active || !r.fallsOn(today)) return next
         return next.plus(r.allTimes.filter { at(today, it) > now }.map { r to (today to it) })

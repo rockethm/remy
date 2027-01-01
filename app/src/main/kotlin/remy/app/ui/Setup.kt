@@ -49,7 +49,7 @@ fun SetupPage(ui: Ui, phone: Phone, onEnd: () -> Unit) = Column(Modifier.fillMax
     ) {
         Column(Modifier.padding(horizontal = 4.dp), Arrangement.spacedBy(8.dp)) {
             Title("Let’s set up Remy")
-            Txt("Android needs your OK before an app can remind you reliably.", 17f, color = Muted)
+            Txt("Android needs your OK before an app can remind you reliably.", 17f, color = look.muted)
         }
         Column(Modifier.fillMaxWidth().card()) {
             Ask("bell", "Show reminders", "Without this, nothing can appear", phone.notes) {
@@ -68,11 +68,11 @@ fun SetupPage(ui: Ui, phone: Phone, onEnd: () -> Unit) = Column(Modifier.fillMax
             }
             Ask("phone", "Open over other apps", "So a full-screen alarm also opens while you use the phone", phone.over, allowOver)
         }
-        Txt("You can change these later in Settings.", 15f, Modifier.padding(horizontal = 4.dp), color = Muted)
+        Txt("You can change these later in Settings.", 15f, Modifier.padding(horizontal = 4.dp), color = look.muted)
     }
     Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = maxOf(20.dp, bottomInset() + 8.dp))) {
         val all = phone.ready
-        Pill(if (all) "Start" else "Not now", Modifier.fillMaxWidth(), 60.dp, if (all) look.accent else Key, if (all) OnAccent else Ink, size = 18f, onClick = onEnd)
+        Pill(if (all) "Start" else "Not now", Modifier.fillMaxWidth(), 60.dp, if (all) look.accent else look.key, if (all) look.onAccent else look.ink, size = 18f, onClick = onEnd)
     }
 }
 
@@ -80,11 +80,11 @@ fun SetupPage(ui: Ui, phone: Phone, onEnd: () -> Unit) = Column(Modifier.fillMax
 private fun Ask(icon: String, name: String, sub: String, done: Boolean, onClick: () -> Unit) = Row(
     Modifier.fillMaxWidth().padding(16.dp, 16.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
 ) {
-    Ico(icon, 26.dp, IconInk)
+    Ico(icon, 26.dp, look.icon)
     Words(name, sub)
     if (done) Box(Modifier.padding(horizontal = 14.dp).size(36.dp).clip(RoundedCornerShape(50)).background(look.accent).semantics { contentDescription = "Allowed" }, Alignment.Center) {
-        Ico("check", 20.dp, OnAccent, 2.2f)
-    } else Box(Modifier.tap("Allow: $name", onClick = onClick).clip(RoundedCornerShape(50)).background(Ink).padding(18.dp, 12.dp)) {
-        Txt("Allow", 15f, weight = 600, color = Raised)
+        Ico("check", 20.dp, look.onAccent, 2.2f)
+    } else Box(Modifier.tap("Allow: $name", onClick = onClick).clip(RoundedCornerShape(50)).background(look.button).padding(18.dp, 12.dp)) {
+        Txt("Allow", 15f, weight = 600, color = look.onButton)
     }
 }

@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -71,13 +74,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import remy.app.Update
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.round
 import kotlin.math.sign
 
-private val GAP = 24.dp
+val GAP = 24.dp
 
 /**
  * The pages sit side by side on one strip and the view pans along it, like a scrolling window manager.
@@ -129,9 +133,10 @@ fun Home(ui: Ui, view: View, phone: Phone) = Box(Modifier.fillMaxSize().backgrou
             ready = true
         }
         val setup = ui.setup
+        val update by ui.updates.state.collectAsState()
         val scope = rememberCoroutineScope()
         val swipe = rememberSwipe(
-            strip, constraints.maxWidth + with(LocalDensity.current) { GAP.toPx() },
+            strip, constraints.maxWidth + with(LocalDensity.current) { GAP.toPx() }, Tab.entries.lastIndex,
             onStart = { tab.ordinal.also { swiped = it } },
             onEnd = { to ->
                 // A new tab moves the strip by itself. Otherwise it goes back to where it was.
@@ -155,7 +160,7 @@ fun Home(ui: Ui, view: View, phone: Phone) = Box(Modifier.fillMaxSize().backgrou
                         }.then(if (here) Modifier else Modifier.clearAndSetSemantics {}),
                     ) {
                         when (t) {
-                            Tab.TODAY -> TodayPage(ui, view, scrolls[0], phone.problem != null)
+                            Tab.TODAY -> TodayPage(ui, view, scrolls[0], phone.problem != null, update is Update.Found || update is Update.Ready)
                             Tab.REMINDERS -> RemindersPage(ui, view, scrolls[1])
                             Tab.HISTORY -> HistoryPage(ui, view, scrolls[2])
                         }
@@ -191,6 +196,8 @@ fun Home(ui: Ui, view: View, phone: Phone) = Box(Modifier.fillMaxSize().backgrou
             desk.value
         }
         TimeSheet(ui, backdrop)
+        SnoozeSheet(ui, view, backdrop)
+        AskSheet(ui, backdrop)
         AnimatedVisibility(setup, enter = EnterTransition.None, exit = fadeOut(tween(220))) { SetupPage(ui, phone) { ui.endSetup(phone) } }
         Toast(ui, if (ui.side == null) 100 else if (ui.side == Side.SETTINGS) 24 else 100)
 
@@ -198,18 +205,19 @@ fun Home(ui: Ui, view: View, phone: Phone) = Box(Modifier.fillMaxSize().backgrou
         BackHandler(ui.side != null) { ui.close() }
         BackHandler(ui.preview != null) { ui.preview = null }
         BackHandler(ui.picking != null) { ui.picking = null }
+        BackHandler(ui.snoozing != null) { ui.snoozing = null }
+        BackHandler(ui.ask != null) { ui.ask = null }
     }
 }
 
 /**
- * Moves the strip with the finger, one tab at a time. Past the first and last tab it gives way only a little.
+ * Moves a strip of pages with the finger, one at a time. Past the first and [last] page it gives way only a little.
  * Rows that scroll sideways keep their own swipes, because they get the touch first.
  */
 @Composable
-private fun rememberSwipe(strip: Animatable<Float, *>, page: Float, onStart: () -> Int, onEnd: (Int) -> Unit): Modifier {
+fun rememberSwipe(strip: Animatable<Float, *>, page: Float, last: Int, onStart: () -> Int, onEnd: (Int) -> Unit): Modifier {
     val scope = rememberCoroutineScope()
     val finger = remember { floatArrayOf(0f, 0f) }
-    val last = Tab.entries.lastIndex
     val flick = with(LocalDensity.current) { 300.dp.toPx() }
     return Modifier.draggable(
         rememberDraggableState { delta ->
@@ -261,7 +269,7 @@ private fun BoxScope.Dock(ui: Ui, view: View, backdrop: Backdrop, away: Boolean,
         }
         val path = remember { Path() }
         Box(
-            Modifier.weight(1f).height(68.dp).glass(backdrop, RoundedCornerShape(34.dp), shift = { 0f }) {
+            Modifier.weight(1f).height(68.dp).glass(backdrop, l.glass, RoundedCornerShape(34.dp)) {
                 watch()
                 down
             }.padding(4.dp),
@@ -273,19 +281,19 @@ private fun BoxScope.Dock(ui: Ui, view: View, backdrop: Backdrop, away: Boolean,
                 val moved = if (swiped == null) 0f else strip().coerceIn(0f, 2f) - swiped
                 if (swiped != null && moved != 0f) {
                     dropPath(path, abs(moved).coerceAtMost(1f), w, size.height, swiped, swiped + moved.sign.toInt())
-                    drawPath(path, Color.White, 0.13f)
-                    drawPath(path, Color.White, 0.36f, edge)
+                    drawPath(path, l.drop)
+                    drawPath(path, l.dropEdge, style = edge)
                 } else if (swiped != null || from == to || t >= 380f) {
                     val o = Offset((swiped ?: to) * w, 0f)
-                    drawRoundRect(Color.White, o, Size(w, size.height), CornerRadius(30.dp.toPx()), alpha = 0.13f)
+                    drawRoundRect(l.drop, o, Size(w, size.height), CornerRadius(30.dp.toPx()))
                     val h = 0.5.dp.toPx()
-                    drawRoundRect(Color.White, o + Offset(h, h), Size(w - 2 * h, size.height - 2 * h), CornerRadius(30.dp.toPx() - h), edge, 0.36f)
+                    drawRoundRect(l.dropEdge, o + Offset(h, h), Size(w - 2 * h, size.height - 2 * h), CornerRadius(30.dp.toPx() - h), edge)
                 } else {
                     // It reaches its tab in 185 ms, at about the same time as the page.
                     dropPath(path, (t / 185f).coerceAtMost(1f), w, size.height, from, to)
                     translate((to - from).sign * drift(t).dp.toPx()) {
-                        drawPath(path, Color.White, 0.13f)
-                        drawPath(path, Color.White, 0.36f, edge)
+                        drawPath(path, l.drop)
+                        drawPath(path, l.dropEdge, style = edge)
                     }
                 }
             }) {
@@ -301,15 +309,19 @@ private fun BoxScope.Dock(ui: Ui, view: View, backdrop: Backdrop, away: Boolean,
                         }.semantics { selected = on },
                         Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
                     ) {
-                        Ico(t.icon, 24.dp, if (on) Ink else Soft, filled = on)
-                        if (view.settings.labels) Txt(t.label, 13f, weight = 500, color = if (on) Ink else Soft, line = 1.15f, spacing = -0.01f, maxLines = 1)
+                        Ico(t.icon, 24.dp, if (on) l.tab else l.tabOff, filled = on)
+                        if (view.settings.labels) Txt(t.label, 13f, weight = 500, color = if (on) l.tabLabel else l.tabOffLabel, line = 1.15f, spacing = -0.01f, maxLines = 1)
                     }
                 }
             }
         }
         Box(
-            Modifier.tap("New reminder") { ui.new(view.settings) }.size(68.dp).clip(RoundedCornerShape(50)).background(l.accent), Alignment.Center,
-        ) { Ico("add", 28.dp, OnAccent, 2f) }
+            Modifier.tap("New reminder") { ui.new(view.settings) }.size(68.dp).glass(backdrop, l.addGlass, RoundedCornerShape(50)) {
+                watch()
+                down
+            },
+            Alignment.Center,
+        ) { Ico("add", 28.dp, look.onAccent, 2f) }
     }
 }
 
@@ -322,15 +334,16 @@ private fun BoxScope.Toast(ui: Ui, above: Int) {
     }
     Row(
         Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = above.dp + bottomInset()).fillMaxWidth().heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(26.dp)).background(Ink).padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            .then(if (look.light) Modifier.shadow(10.dp, RoundedCornerShape(26.dp), ambientColor = look.veil, spotColor = look.veil).border(1.dp, look.headerEdge, RoundedCornerShape(26.dp)) else Modifier)
+            .clip(RoundedCornerShape(26.dp)).background(look.toast).padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
-        Txt(m.text, 15f, Modifier.weight(1f).padding(vertical = 8.dp), weight = 500, color = Raised)
+        Txt(m.text, 15f, Modifier.weight(1f).padding(vertical = 8.dp), weight = 500, color = look.onToast)
         m.undo?.let { undo ->
             Box(Modifier.tap {
                 ui.message = null
                 undo()
-            }.height(44.dp).padding(horizontal = 14.dp), Alignment.Center) { Txt("Undo", 16f, weight = 700, color = Raised) }
+            }.height(44.dp).padding(horizontal = 14.dp), Alignment.Center) { Txt("Undo", 16f, weight = 700, color = look.onToast) }
         }
     }
 }
