@@ -49,13 +49,24 @@ class Ui(private val store: Store) {
     /** Goes up each time the app comes back to the front, to look at the phone's settings again. */
     var visits by mutableIntStateOf(0)
 
-    /** The setup page is still to be answered. It only shows when the phone is missing something. */
-    var fresh by mutableStateOf(!store.setUp)
+    /** The setup page is showing. It stays until it is answered, also when the last permission is given. */
+    var setup by mutableStateOf(false)
         private set
 
-    fun endSetup() {
-        store.setUp = true
-        fresh = false
+    /** Runs each time the phone's settings were looked at. Anything missing brings up the setup page, unless it was declined. */
+    fun check(phone: Phone) {
+        // Forgets what was allowed since, so that it is asked for again if it is ever turned off.
+        val declined = store.declined.let { old -> (old intersect phone.missing).also { if (it != old) store.declined = it } }
+        val news = phone.missing - declined
+        if (news.isEmpty() || setup) return
+        // Something turned off from the settings page was meant to be off.
+        if (side == Side.SETTINGS) store.declined = phone.missing
+        else if (side == null && preview == null) setup = true
+    }
+
+    fun endSetup(phone: Phone) {
+        store.declined = phone.missing
+        setup = false
         message = null
     }
 

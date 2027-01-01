@@ -149,7 +149,39 @@ class ScreensTest {
         rule.onNodeWithText("Start").performClick()
         rule.onNodeWithText("Start").assertDoesNotExist()
         rule.onNodeWithContentDescription("New reminder").assertIsDisplayed()
-        assertEquals(true, store.setUp)
+    }
+
+    @Test fun setupAgain() {
+        var phone by mutableStateOf(Phone(null))
+        rule.setContent { Themed { Home(ui, View(Book(), Settings(), now, zone, LocalDate(2026, 12, 31)), phone) } }
+        fun shown(p: Phone): Boolean {
+            phone = p
+            rule.waitForIdle()
+            return ui.setup
+        }
+        val off = { Phone(null, over = false) }
+        assertEquals(false, shown(Phone(null)))
+        // Turned off later, even without the app restarting.
+        assertEquals(true, shown(off()))
+        rule.onNodeWithText("Not now").performClick()
+        assertEquals(false, shown(off()))
+        // Something else goes missing.
+        assertEquals(true, shown(Phone(null, over = false, battery = false)))
+        rule.onNodeWithText("Not now").performClick()
+        // Allowed, then turned off again.
+        assertEquals(false, shown(Phone(null)))
+        assertEquals(true, shown(off()))
+        rule.onNodeWithText("Not now").performClick()
+        // The next version asks once more.
+        store.version++
+        assertEquals(true, shown(off()))
+        shown(Phone(null))
+        rule.onNodeWithText("Start").performClick()
+        // Turned off on purpose, from the app's own settings.
+        rule.runOnUiThread { ui.open(Side.SETTINGS) }
+        assertEquals(false, shown(off()))
+        rule.runOnUiThread { ui.close() }
+        assertEquals(false, shown(off()))
     }
 
     @Test fun empty() {
@@ -186,7 +218,7 @@ class ScreensTest {
     }
 
     @Test fun formOver() {
-        store.setUp = true
+        store.declined = setOf("over")
         home(sample(), phone = Phone(null, over = false))
         rule.runOnUiThread { ui.edit(Reminder(id = 9, name = "Eye drops", alert = Alert.FULL_SCREEN)) }
         rule.onNodeWithText("Preview the alarm").performScrollTo()

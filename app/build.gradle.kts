@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.rockethm.remy"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.1.3"
+        versionCode = 5
+        versionName = "0.1.4"
     }
     // Signs release builds when local.properties names a key. The key itself never goes into git.
     val local = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }

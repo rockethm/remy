@@ -25,7 +25,13 @@ class Problem(val icon: String, val title: String, val sub: String, val button: 
 
 /** [full]: alarms may fill a locked screen. [over]: they may also open while the phone is in use. */
 class Phone(val problem: Problem?, val full: Boolean = true, val over: Boolean = true, val notes: Boolean = true, val battery: Boolean = true) {
-    val ready get() = full && over && notes && battery
+    val missing = buildSet {
+        if (!notes) add("notes")
+        if (!battery) add("battery")
+        if (!full) add("full")
+        if (!over) add("over")
+    }
+    val ready get() = missing.isEmpty()
 }
 
 fun notificationSettings(context: Context): Intent =

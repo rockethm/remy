@@ -85,6 +85,7 @@ private val GAP = 24.dp
  */
 @Composable
 fun Home(ui: Ui, view: View, phone: Phone) = Box(Modifier.fillMaxSize().background(look.background), Alignment.TopCenter) {
+    remember(phone) { ui.check(phone) }
     val focus = LocalFocusManager.current
     val backdrop = rememberGraphicsLayer().let { remember(it) { Backdrop(it) } }
     var touches by remember { mutableIntStateOf(0) }
@@ -127,9 +128,7 @@ fun Home(ui: Ui, view: View, phone: Phone) = Box(Modifier.fillMaxSize().backgrou
             delay(250)
             ready = true
         }
-        // Once it shows, it stays until it is answered, also when the last permission is given.
-        val lacking = remember { !phone.ready }
-        val setup = ui.fresh && lacking
+        val setup = ui.setup
         val scope = rememberCoroutineScope()
         val swipe = rememberSwipe(
             strip, constraints.maxWidth + with(LocalDensity.current) { GAP.toPx() },
@@ -192,7 +191,7 @@ fun Home(ui: Ui, view: View, phone: Phone) = Box(Modifier.fillMaxSize().backgrou
             desk.value
         }
         TimeSheet(ui, backdrop)
-        AnimatedVisibility(setup, enter = EnterTransition.None, exit = fadeOut(tween(220))) { SetupPage(ui, phone) { ui.endSetup() } }
+        AnimatedVisibility(setup, enter = EnterTransition.None, exit = fadeOut(tween(220))) { SetupPage(ui, phone) { ui.endSetup(phone) } }
         Toast(ui, if (ui.side == null) 100 else if (ui.side == Side.SETTINGS) 24 else 100)
 
         BackHandler(tab != Tab.TODAY && !away) { ui.tab = Tab.TODAY }

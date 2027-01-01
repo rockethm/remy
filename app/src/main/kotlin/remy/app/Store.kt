@@ -3,6 +3,7 @@ package remy.app
 import android.app.Application
 import android.content.Context
 import android.util.Log
+import androidx.core.content.pm.PackageInfoCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,10 +47,14 @@ class Store(private val context: Context) {
     private val _settings = MutableStateFlow(Backup.readSettings(prefs.getString("json", null)))
     val settings: StateFlow<Settings> = _settings
 
-    /** Whether the setup page was already answered on this phone. Not part of a backup, as a new phone needs it again. */
-    var setUp: Boolean
-        get() = prefs.getBoolean("setUp", false)
-        set(v) = prefs.edit().putBoolean("setUp", v).apply()
+    /**
+     * The permissions the person said "Not now" to. It holds until the next version of the app, which asks once more.
+     * Not part of a backup, as a new phone needs them again.
+     */
+    var declined: Set<String>
+        get() = if (prefs.getLong("declinedIn", 0) == version) prefs.getStringSet("declined", null).orEmpty().toSet() else emptySet()
+        set(v) = prefs.edit().putStringSet("declined", v).putLong("declinedIn", version).apply()
+    internal var version = PackageInfoCompat.getLongVersionCode(context.packageManager.getPackageInfo(context.packageName, 0))
 
     private fun engine() = Engine(Clock.System.now(), TimeZoneContext.System.currentTimeZone())
     private suspend fun loaded() = _book.value ?: db.book().load().also { _book.value = it }

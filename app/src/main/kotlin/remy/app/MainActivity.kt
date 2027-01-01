@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
             book?.let { b ->
                 val phone = remember(ui.visits, b) { checkPhone(this, b.reminders) }
                 val wants = b.reminders.any { it.active }
-                LaunchedEffect(wants) { if (wants && !ui.fresh && needsNotificationRequest(this@MainActivity)) ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                LaunchedEffect(wants) { if (wants && !ui.setup && needsNotificationRequest(this@MainActivity)) ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
                 Themed { Home(ui, remember(b, settings, now) { View(b, settings, now, zone, today) }, phone) }
             }
         }
