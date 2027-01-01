@@ -100,7 +100,8 @@ class Engine(private val now: Instant, private val zone: TimeZone) {
     fun nextWake(book: Book): Instant? {
         val open = book.doses.filter { book.reminder(it.reminderId)?.active == true }.mapNotNull { it.nextAlert(zone) }
         val later = book.reminders.filter { it.active }.mapNotNull { r ->
-            (1..8).map { today + DatePeriod(days = it) }.firstOrNull(r::fallsOn)?.let { at(it, r.allTimes.first()) }
+            if (r.once) r.date?.takeIf { it > today }?.let { at(it, r.allTimes.first()) }
+            else (1..8).map { today + DatePeriod(days = it) }.firstOrNull(r::fallsOn)?.let { at(it, r.allTimes.first()) }
         }
         return (open + later).minOrNull()
     }
@@ -141,15 +142,20 @@ class Engine(private val now: Instant, private val zone: TimeZone) {
     /** Its own time is still to come, also when it has been snoozed early. */
     private fun Dose.ahead() = status == Status.OPEN && (!alerted || snoozedTo != null) && scheduledAt(zone) > now
 
-    /** Adds or replaces a reminder. What already happened today stays; the rest of today follows the new times. An early snooze stays if its time does. */
+    /**
+     * Adds or replaces a reminder. What already happened today stays; the rest of today follows the new times. An early snooze stays if its time does.
+     * One that comes once and is moved takes its open dose along, so it isn't late any more.
+     */
     fun save(start: Book, draft: Reminder): Book {
         val book = fill(start)
         val r = if (draft.id == 0L) draft.copy(id = (book.reminders.maxOfOrNull { it.id } ?: 0) + 1) else draft
-        val known = book.reminders.any { it.id == r.id }
+        val old = book.reminder(r.id)
+        fun stays(d: Dose) = r.active && r.fallsOn(d.date) && d.minute in r.allTimes
         val next = book.copy(
-            reminders = if (known) book.reminders.map { if (it.id == r.id) r else it } else book.reminders + r,
+            reminders = if (old != null) book.reminders.map { if (it.id == r.id) r else it } else book.reminders + r,
             doses = book.doses.filterNot {
-                it.reminderId == r.id && it.ahead() && !(it.snoozedTo != null && r.active && r.fallsOn(it.date) && it.minute in r.allTimes)
+                val moved = old?.once == true && r.active && it.status == Status.OPEN && it.date == old.date && !stays(it)
+                it.reminderId == r.id && (moved || it.ahead() && !(it.snoozedTo != null && stays(it)))
             },
         )
         if (!r.active || !r.fallsOn(today)) return next

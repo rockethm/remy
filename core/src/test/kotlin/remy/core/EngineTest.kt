@@ -204,7 +204,7 @@ class EngineTest {
     @Test fun `intervals cover the day`() {
         val r = pill.copy(repeat = Repeat.HOURS, everyHours = 8, times = listOf(1200))
         assertEquals(listOf(240, 720, 1200), r.allTimes)
-        assertEquals("Every 8 hours from 20:00", r.describe())
+        assertEquals("Every 8 hours from 20:00", r.describe(LocalDate(2026, 12, 31)))
     }
 
     @Test fun `streaks ignore skips and days off, and stop at a miss`() {
@@ -228,6 +228,69 @@ class EngineTest {
         assertEquals(15, read.settings.snooze)
         assertThrows(IllegalArgumentException::class.java) { Backup.read("{}") }
         assertThrows(IllegalArgumentException::class.java) { Backup.read("hello") }
+    }
+
+    private val call = Reminder(name = "Call the bank", repeat = Repeat.ONCE, date = LocalDate(2027, 1, 20), times = listOf(600, 900))
+
+    @Test fun `once comes on its day and never again`() {
+        val b = at("2026-12-31T21:00").save(Book(), call)
+        assertTrue(b.doses.isEmpty())
+        // Further ahead than any repeating reminder looks.
+        assertEquals(t("2027-01-20T10:00"), at("2026-12-31T21:00").nextWake(b))
+        val f = at("2027-01-20T10:00").fire(b)
+        assertEquals(listOf(600), f.notify.map { it.minute })
+        val done = at("2027-01-20T10:05").done(f.book, listOf(1))
+        assertTrue(done.isOver(done.reminders.single()))
+        assertNull(at("2027-01-20T10:05").nextWake(done))
+        assertEquals(1, at("2027-01-25T10:00").fill(done).doses.size)
+        assertTrue(!at("2027-01-20T10:06").reopen(done, listOf(1)).let { it.isOver(it.reminders.single()) })
+    }
+
+    @Test fun `once later today is planned right away`() {
+        val e = at("2027-01-20T09:00")
+        val b = e.save(Book(), call)
+        assertEquals(t("2027-01-20T10:00"), e.nextWake(b))
+        assertNull(e.nextWake(e.turn(b, 1, false)))
+    }
+
+    @Test fun `missed once waits on Today until it is answered`() {
+        fun history(b: Book, now: String) = History(b, LocalDateTime.parse(now).date, t(now), zone)
+        val b = at("2027-01-22T09:00").fill(at("2026-12-31T21:00").save(Book(), call))
+        assertEquals(1, history(b, "2027-01-22T09:00").carried.size)
+        val done = at("2027-01-22T09:00").done(b, listOf(1))
+        assertEquals(1, history(done, "2027-01-22T20:00").carried.size)
+        assertTrue(history(done, "2027-01-23T09:00").carried.isEmpty())
+        assertTrue(history(at("2027-01-22T09:00").delete(b, 1), "2027-01-22T09:00").carried.isEmpty())
+        // A missed day of something that repeats does not wait.
+        assertTrue(history(at("2027-01-22T09:00").fill(start(walk)), "2027-01-22T09:00").carried.isEmpty())
+    }
+
+    @Test fun `moving once takes its late dose along`() {
+        val e = at("2027-01-22T09:00")
+        val late = e.fill(at("2026-12-31T21:00").save(Book(), call))
+        val saved = late.reminders.single()
+        assertEquals(1, e.save(late, saved.copy(name = "Call them")).doses.size)
+        val moved = e.save(late, saved.copy(date = LocalDate(2027, 1, 25)))
+        assertTrue(moved.doses.isEmpty())
+        assertEquals(t("2027-01-25T10:00"), e.nextWake(moved))
+        // An answered one stays in History.
+        assertEquals(1, e.save(e.done(late, listOf(1)), saved.copy(date = LocalDate(2027, 1, 25))).doses.size)
+        // Turning a repeating reminder into one that comes once keeps its missed days.
+        val days = e.fill(start(walk))
+        assertEquals(days.doses.size, e.save(days, days.reminders.single().copy(repeat = Repeat.ONCE, date = LocalDate(2027, 1, 25))).doses.size)
+    }
+
+    @Test fun `once in words, and in a backup`() {
+        fun words(day: LocalDate) = call.describe(day)
+        assertEquals("Once, today at 10:00", words(LocalDate(2027, 1, 20)))
+        assertEquals("Once, tomorrow at 10:00", words(LocalDate(2027, 1, 19)))
+        assertEquals("Once on Wed, Jan 20 at 10:00", words(LocalDate(2027, 1, 1)))
+        assertEquals("Once on Wed, Jan 20, 2027 at 10:00", words(LocalDate(2026, 12, 31)))
+        assertTrue(call.isPast(t("2027-01-20T10:00"), zone))
+        assertTrue(!call.isPast(t("2027-01-20T09:59"), zone))
+        val b = at("2026-12-31T21:00").save(Book(), call)
+        assertEquals(b, Backup.read(Backup.write(b, Settings())).book)
+        assertThrows(IllegalArgumentException::class.java) { Backup.read(Backup.write(b.copy(reminders = b.reminders.map { it.copy(date = null) }), Settings())) }
     }
 
     @Test fun `coral became orange`() {

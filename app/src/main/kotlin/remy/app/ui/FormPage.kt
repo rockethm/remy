@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -49,6 +48,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.plus
 import remy.core.Alert
 import remy.core.Category
 import remy.core.DAY_NAMES
@@ -56,6 +57,7 @@ import remy.core.DoseUnit
 import remy.core.Reminder
 import remy.core.Repeat
 import remy.core.clock
+import remy.core.near
 import kotlin.math.ceil
 
 private val EVERY = listOf(2, 3, 4, 6, 8, 12)
@@ -120,9 +122,9 @@ fun FormPage(ui: Ui, view: View, phone: Phone) = Column(Modifier.fillMaxSize().i
             }
         }
         Section("Repeat") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(Repeat.DAILY to "Every day", Repeat.DAYS to "Some days", Repeat.HOURS to "Interval").forEach { (r, name) ->
-                    Chip(d.repeat == r, Modifier.weight(1f).height(48.dp), 24.dp, onClick = { set { copy(repeat = r) } }) { Txt(name, 15f, weight = 500, color = it, maxLines = 1) }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(Repeat.ONCE to "Once", Repeat.DAILY to "Every day", Repeat.DAYS to "Some days", Repeat.HOURS to "Interval").forEach { (r, name) ->
+                    Chip(d.repeat == r, Modifier.weight(1f).height(48.dp), 24.dp, onClick = { set { if (r == Repeat.ONCE) onceFrom(view) else copy(repeat = r) } }) { Txt(name, 15f, weight = 500, color = it, maxLines = 1) }
                 }
             }
             if (d.repeat == Repeat.DAYS) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -143,15 +145,18 @@ fun FormPage(ui: Ui, view: View, phone: Phone) = Column(Modifier.fillMaxSize().i
                 }
             }
         }
-        Section(if (d.repeat == Repeat.HOURS) "Starting at" else "Time") {
+        Section(if (d.repeat == Repeat.HOURS) "Starting at" else if (d.once) "When" else "Time") {
             val dashes = look.off
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                (if (d.repeat == Repeat.HOURS) d.times.take(1) else d.times).forEachIndexed { k, t ->
+                if (d.once) Box(Modifier.tap("Change the date") { focus.clearFocus(); ui.dating = maxOf(d.date ?: view.today, view.today) }.height(60.dp).card(30.dp, edge = look.edge).padding(horizontal = 22.dp), Alignment.Center) {
+                    Txt((d.date ?: view.today).near(view.today), 20f, weight = 600, spacing = -0.01f)
+                }
+                (if (d.single) d.times.take(1) else d.times).forEachIndexed { k, t ->
                     Box(Modifier.tap("Change ${clock(t)}") { focus.clearFocus(); ui.picking = Picking(k, t) }.height(60.dp).card(30.dp, edge = look.edge).padding(horizontal = 22.dp), Alignment.Center) {
                         Txt(clock(t), 24f, weight = 600, spacing = -0.01f)
                     }
                 }
-                if (d.repeat != Repeat.HOURS && d.times.size < 6) Box(
+                if (!d.single && d.times.size < 6) Box(
                     Modifier.tap { focus.clearFocus(); ui.picking = Picking(d.times.size, 1200) }.height(60.dp).drawBehind {
                         val w = 1.dp.toPx()
                         val dash = PathEffect.dashPathEffect(floatArrayOf(4 * w, 3 * w))
@@ -223,11 +228,18 @@ private fun ColumnScope.HowToRemind(ui: Ui, view: View, phone: Phone, d: Reminde
     }
 }
 
+/** Comes once: on the day it had, or else the next time the clock shows its time. */
+private fun Reminder.onceFrom(view: View): Reminder {
+    val r = copy(repeat = Repeat.ONCE, date = date ?: view.today)
+    return if (r.isPast(view.now, view.zone)) r.copy(date = view.today).let { if (it.isPast(view.now, view.zone)) it.copy(date = view.today + DatePeriod(days = 1)) else it } else r
+}
+
 /** The draft, together with the saved reminders that would ring with it. */
 private fun previewOf(d: Reminder, view: View): List<AlarmLine> {
     val t = d.times.first()
-    val days = if (d.repeat == Repeat.DAYS) d.days else (0..6).toSet()
-    val others = view.reminders.filter { r -> r.on && r.id != d.id && t in r.allTimes && (r.repeat != Repeat.DAYS || r.days.any { it in days }) }
+    fun days(r: Reminder) = if (r.repeat == Repeat.DAYS) r.days else if (r.once) setOfNotNull(r.date?.dayOfWeek?.ordinal) else (0..6).toSet()
+    fun meets(r: Reminder) = if (r.once && d.once) r.date == d.date else days(r).any { it in days(d) }
+    val others = view.reminders.filter { r -> r.on && r.id != d.id && t in r.allTimes && meets(r) }
     return (listOf(d.copy(id = -1, name = d.name.trim().ifEmpty { "Reminder" })) + others).map { AlarmLine(it.id, it.name, it.detail, it.isMed, t) }
 }
 

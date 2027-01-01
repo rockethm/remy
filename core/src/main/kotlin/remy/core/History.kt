@@ -26,9 +26,13 @@ class History(private val book: Book, private val today: LocalDate, private val 
     /** Snoozed past midnight. It still counts for the day it was planned for. */
     fun isOver(d: Dose) = d.snoozedTo?.let { it.toLocalDateTime(zone).date > d.date } == true
 
-    /** Doses of earlier days that were snoozed into [today]. Today lists them, but doesn't count them. */
+    /** What comes only once stays on Today until it is answered, and for the rest of that day. */
+    private fun waits(d: Dose) = book.reminder(d.reminderId)?.let { it.once && it.date == d.date } == true &&
+        (d.status == Status.OPEN || d.answeredAt?.toLocalDateTime(zone)?.date == today)
+
+    /** Doses of earlier days that were snoozed into [today], or are still waiting. Today lists them, but doesn't count them. */
     val carried: List<Dose> = book.doses.filter {
-        it.date < today && it.snoozedTo?.toLocalDateTime(zone)?.date == today && (it.status != Status.OPEN || it.reminderId in shown)
+        it.date < today && (it.snoozedTo?.toLocalDateTime(zone)?.date == today || waits(it)) && (it.status != Status.OPEN || it.reminderId in shown)
     }.sortedBy { it.dueAt(zone) }
 
     fun isLate(d: Dose) = d.status == Status.OPEN && d.dueAt(zone) < now

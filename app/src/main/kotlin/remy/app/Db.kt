@@ -1,6 +1,7 @@
 package remy.app
 
 import android.content.Context
+import androidx.room3.AutoMigration
 import androidx.room3.Dao
 import androidx.room3.Database
 import androidx.room3.Entity
@@ -40,6 +41,8 @@ data class ReminderRow(
     val nag: Boolean,
     val on: Boolean,
     val deleted: Boolean,
+    /** Since version 2. Only set on a reminder that comes once. */
+    val date: String? = null,
 )
 
 @Entity(tableName = "dose", indices = [Index("reminderId", "date", "minute", unique = true)])
@@ -88,7 +91,7 @@ interface BookDao {
     }
 }
 
-@Database(entities = [ReminderRow::class, DoseRow::class, MetaRow::class], version = 1)
+@Database(entities = [ReminderRow::class, DoseRow::class, MetaRow::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
 abstract class Db : RoomDatabase() {
     abstract fun book(): BookDao
 }
@@ -102,12 +105,12 @@ private fun ints(s: String) = s.split(',').filter { it.isNotEmpty() }.map { it.t
 
 private fun ReminderRow.toModel() = Reminder(
     id, name, Category.valueOf(category), ownIcon, amount, DoseUnit.valueOf(unit), Repeat.valueOf(repeat), ints(days).toSet(),
-    everyHours, ints(times), Alert.valueOf(alert), snooze, nag, on, deleted,
+    everyHours, ints(times), date?.let(LocalDate::parse), Alert.valueOf(alert), snooze, nag, on, deleted,
 )
 
 private fun Reminder.toRow() = ReminderRow(
     id, name, category.name, ownIcon, amount, unit.name, repeat.name, days.joinToString(","), everyHours,
-    times.joinToString(","), alert.name, snooze, nag, on, deleted,
+    times.joinToString(","), alert.name, snooze, nag, on, deleted, date?.toString(),
 )
 
 private fun DoseRow.toModel() = Dose(

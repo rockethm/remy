@@ -1,6 +1,6 @@
 # Remy
 
-A reminder app for Android. It reminds you of anything that comes back: drinking water, a walk, the plants, the cat, an appointment or a medication.
+A reminder app for Android. It reminds you of anything, once or again and again: a phone call, drinking water, a walk, the plants, an appointment or a medication.
 
 - **Two kinds of reminder:** a notification, or a full-screen alarm that rings until you answer.
 - **Works offline:** it only goes online to look for updates on GitHub, and only after you allow it. That is off at first, and one switch in Settings turns it off again.

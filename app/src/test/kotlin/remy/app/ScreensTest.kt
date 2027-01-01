@@ -371,6 +371,45 @@ class ScreensTest {
         rule.waitUntil { store.book.value?.reminders?.any { it.name == "Vitamin C" } == true }
     }
 
+    @Test fun once() {
+        home(sample())
+        rule.onNodeWithContentDescription("New reminder").performClick()
+        rule.onNodeWithContentDescription("Name").performTextInput("Call the bank")
+        rule.onNodeWithText("Once").performClick()
+        rule.waitForIdle()
+        // 08:00 has passed today, so it starts on tomorrow.
+        assertEquals(LocalDate(2027, 1, 1), ui.draft.date)
+        rule.onNodeWithText("Add time").assertDoesNotExist()
+        shot("once")
+        rule.onNodeWithContentDescription("Change the date").performClick()
+        shot("once-date")
+        rule.onNodeWithText("In a week").performClick()
+        rule.onNodeWithText("Set to Thu, Jan 7, 2027").performClick()
+        rule.waitForIdle()
+        assertEquals(LocalDate(2027, 1, 7), ui.draft.date)
+        // Too late to save with a time that is over, by the phone's own clock.
+        rule.runOnUiThread { ui.draft = ui.draft.copy(date = LocalDate(2020, 1, 1)) }
+        rule.onNodeWithText("Save reminder").performClick()
+        rule.onNodeWithText("That time has already passed. Pick a later one").assertIsDisplayed()
+        rule.runOnUiThread { ui.draft = ui.draft.copy(date = LocalDate(2099, 1, 7)) }
+        rule.onNodeWithText("Save reminder").performClick()
+        rule.waitUntil { store.book.value?.reminders?.any { it.name == "Call the bank" && it.date == LocalDate(2099, 1, 7) } == true }
+    }
+
+    @Test fun onceWaits() {
+        val call = Reminder(name = "Call the bank", category = Category.OTHER, ownIcon = "phone", repeat = Repeat.ONCE, date = LocalDate(2026, 12, 30), times = listOf(600))
+        val b = Engine(now, zone).fill(Engine(LocalDateTime.parse("2026-12-29T12:00").toInstant(zone), zone).save(Book(), call))
+        home(b)
+        rule.onNodeWithText("From yesterday").assertIsDisplayed()
+        shot("once-waits")
+        rule.runOnUiThread { ui.tab = Tab.REMINDERS }
+        rule.onNodeWithText("Once on Wed, Dec 30 at 10:00").assertIsDisplayed()
+        assertEquals(0, View(Engine(now, zone).done(b, listOf(1)), Settings(), now, zone, LocalDate(2026, 12, 31)).reminders.size)
+        // Turned back on after its time, it asks for a new one.
+        rule.runOnUiThread { ui.turn(b.reminders.single().copy(on = false)) }
+        rule.onNodeWithText("Its time has passed. Pick a new one").assertIsDisplayed()
+    }
+
     @Test fun formOver() {
         store.declined = setOf("over")
         home(sample(), phone = Phone(null, over = false))

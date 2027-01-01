@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import remy.core.DAY
-import remy.core.Repeat
 import remy.core.clock
 
 private val PRESETS = listOf(480, 720, 1080, 1320)
@@ -45,7 +44,7 @@ private val PRESETS = listOf(480, 720, 1080, 1320)
 fun BoxScope.TimeSheet(ui: Ui, backdrop: Backdrop) {
     Sheet(ui.picking, backdrop, "Close time picker", { ui.picking = null }) { p ->
         val d = ui.draft
-        val removable = p.place < d.times.size && d.times.size > 1 && d.repeat != Repeat.HOURS
+        val removable = p.place < d.times.size && d.times.size > 1 && !d.single
         val glassEdge = look.veil.copy(alpha = 0.2f)
         fun put(minute: Int) { ui.picking = p.copy(minute = minute) }
         val h = p.minute / 60
@@ -64,7 +63,7 @@ fun BoxScope.TimeSheet(ui: Ui, backdrop: Backdrop) {
             }
             Pill("Set time", Modifier.weight(1f), 56.dp, look.accent, look.onAccent) {
                 val times = d.times.toMutableList().apply { if (p.place < size) set(p.place, p.minute) else add(p.minute) }
-                ui.draft = d.copy(times = if (d.repeat == Repeat.HOURS) times else times.distinct().sorted())
+                ui.draft = d.copy(times = if (d.single) times else times.distinct().sorted())
                 ui.picking = null
             }
         }

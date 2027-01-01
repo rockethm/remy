@@ -196,6 +196,7 @@ fun Home(ui: Ui, view: View, phone: Phone) = Box(Modifier.fillMaxSize().backgrou
             desk.value
         }
         TimeSheet(ui, backdrop)
+        DateSheet(ui, view, backdrop)
         SnoozeSheet(ui, view, backdrop)
         AskSheet(ui, backdrop)
         AnimatedVisibility(setup, enter = EnterTransition.None, exit = fadeOut(tween(220))) { SetupPage(ui, phone) { ui.endSetup(phone) } }
@@ -205,6 +206,7 @@ fun Home(ui: Ui, view: View, phone: Phone) = Box(Modifier.fillMaxSize().backgrou
         BackHandler(ui.side != null) { ui.close() }
         BackHandler(ui.preview != null) { ui.preview = null }
         BackHandler(ui.picking != null) { ui.picking = null }
+        BackHandler(ui.dating != null) { ui.dating = null }
         BackHandler(ui.snoozing != null) { ui.snoozing = null }
         BackHandler(ui.ask != null) { ui.ask = null }
     }
