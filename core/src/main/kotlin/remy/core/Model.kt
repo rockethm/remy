@@ -8,9 +8,10 @@ import kotlinx.datetime.toInstant
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
+/** In the order the form shows them. They are saved by name. */
 enum class Category(val label: String) {
-    MED("Medication"), WATER("Water"), MOVE("Exercise"), FOOD("Meal"), PLANTS("Plants"),
-    PET("Pet"), VISIT("Appointment"), SLEEP("Sleep"), OTHER("Other")
+    OTHER("General"), WATER("Water"), MOVE("Exercise"), FOOD("Meal"), SLEEP("Sleep"),
+    VISIT("Appointment"), MED("Medication"), PLANTS("Plants"), PET("Pet")
 }
 
 enum class DoseUnit { TABLET, CAPSULE, DROP, ML }
@@ -26,7 +27,7 @@ enum class Status { OPEN, DONE, SKIPPED }
 data class Reminder(
     val id: Long = 0,
     val name: String = "",
-    val category: Category = Category.MED,
+    val category: Category = Category.OTHER,
     /** The icon picked for [Category.OTHER]. */
     val ownIcon: String = "bell",
     val amount: Double = 1.0,

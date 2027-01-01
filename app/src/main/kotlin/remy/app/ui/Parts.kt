@@ -69,8 +69,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.floor
 
-/** Pages, sheets and numbers all run a touch past their place and settle. */
-val Pan = CubicBezierEasing(0.28f, 1.22f, 0.45f, 1f)
+/** Pages, sheets and numbers all run a hair past their place and settle, 1 or 2 dp on a full page. */
+val Pan = CubicBezierEasing(0.28f, 1.12f, 0.45f, 1f)
 val Pour = CubicBezierEasing(0.3f, 0.6f, 0.3f, 1f)
 val EaseOut = CubicBezierEasing(0f, 0f, 0.58f, 1f)
 val Ease = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)

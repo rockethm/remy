@@ -49,8 +49,8 @@ fun dropPath(path: Path, t: Float, w: Float, h: Float, a: Int, b: Int, slim: Flo
     path.close()
 }
 
-/** The highlight drifts 2.5 dp past its tab and settles together with the page. */
-fun drift(ms: Float) = 2.5f * if (ms < 200) ease((ms - 85) / 115) else 1 - ease((ms - 200) / 180)
+/** The highlight drifts 1 dp past its tab and settles together with the page. */
+fun drift(ms: Float) = if (ms < 200) ease((ms - 85) / 115) else 1 - ease((ms - 200) / 180)
 
 /** Part of the day's ring, from angle [a] to [b], wavy when [amp] is above 0. */
 fun arcPath(path: Path, a: Float, b: Float, amp: Float) {

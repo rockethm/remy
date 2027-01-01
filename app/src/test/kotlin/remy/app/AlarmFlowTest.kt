@@ -22,6 +22,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowSettings
+import remy.core.Category
 import remy.core.Alert
 import remy.core.Reminder
 import remy.core.Status
@@ -66,7 +67,7 @@ class AlarmFlowTest {
     }
 
     @Test fun `saving sets one exact alarm, and it survives a restart`() = runBlocking {
-        store.change { save(it, Reminder(name = "Losartan", times = listOf(480, 1200))) }
+        store.change { save(it, Reminder(name = "Losartan", category = Category.MED, times = listOf(480, 1200))) }
         val at = alarms.scheduledAlarms.single()
         assertNotNull(at.alarmClockInfo)
         val fresh = Store(app)
@@ -76,7 +77,7 @@ class AlarmFlowTest {
     }
 
     @Test fun `a notification can be snoozed and then taken`() = runBlocking {
-        val d = due(Reminder(name = "Vitamin D", snooze = 20))
+        val d = due(Reminder(name = "Vitamin D", category = Category.MED, snooze = 20))
         store.wake()
         assertEquals("Vitamin D", notes.allNotifications.single().extras.getString("android.title"))
         press("Snooze 20")
@@ -94,7 +95,7 @@ class AlarmFlowTest {
     }
 
     @Test fun `a full-screen alarm starts ringing and stops once answered`() = runBlocking {
-        val d = due(Reminder(name = "Eye drops", alert = Alert.FULL_SCREEN))
+        val d = due(Reminder(name = "Eye drops", category = Category.MED, alert = Alert.FULL_SCREEN))
         store.wake()
         assertEquals(listOf(d.id), Ring.ids.value)
         val started = shadowOf(app as Application).nextStartedService
@@ -115,7 +116,7 @@ class AlarmFlowTest {
     private fun ringInUse(over: Boolean): RingService {
         ShadowSettings.setCanDrawOverlays(over)
         shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(true)
-        due(Reminder(name = "Eye drops", alert = Alert.FULL_SCREEN))
+        due(Reminder(name = "Eye drops", category = Category.MED, alert = Alert.FULL_SCREEN))
         runBlocking { store.wake() }
         return Robolectric.buildService(RingService::class.java, shadowOf(app as Application).nextStartedService).create().startCommand(0, 1).get()
     }
@@ -138,7 +139,7 @@ class AlarmFlowTest {
     }
 
     @Test fun `an unanswered alarm leaves a notification`() = runBlocking {
-        due(Reminder(name = "Eye drops", alert = Alert.FULL_SCREEN))
+        due(Reminder(name = "Eye drops", category = Category.MED, alert = Alert.FULL_SCREEN))
         store.wake()
         Ring.leaveNotes(app)
         assertTrue(Ring.ids.value.isEmpty())

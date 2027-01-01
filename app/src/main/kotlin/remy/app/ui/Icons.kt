@@ -59,7 +59,7 @@ val ICONS = mapOf(
     "play" to "M8 5.5v13l10.5-6.5z",
 )
 
-/** The icons on offer for the "Other" category. */
+/** The icons on offer for the "General" category. */
 val OWN_ICONS = listOf(
     "bell" to "Bell",
     "star" to "Star",

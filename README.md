@@ -1,6 +1,6 @@
 # Remy
 
-A reminder app for Android. It is made with medication in mind, and works for anything else that comes back every day.
+A reminder app for Android. It reminds you of anything that comes back: drinking water, a walk, the plants, the cat, an appointment or a medication.
 
 - **Two kinds of reminder:** a notification, or a full-screen alarm that rings until you answer.
 - **Works offline:** it only goes online to look for updates on GitHub, and only after you allow it. That is off at first, and one switch in Settings turns it off again.
@@ -20,7 +20,7 @@ You need JDK 17 or newer and the Android SDK.
 - `core` is plain Kotlin with no Android in it: what is due, when to wake up next, streaks and backups. It is a set of functions from one state to the next, so it is easy to test and could move to iOS.
 - `app` is the Android part. `Store` is the only place that changes data. After every change it sets one exact alarm for whatever comes next.
 - `Updates` is the only code that goes online. It reads the latest GitHub release and takes its first `.apk`, so each release needs one, with a tag like `v0.1.5` and a higher `versionCode`, signed with the same key. The first plain line of the release notes is shown in the app.
-- Doses are written out day by day and never rebuilt, so editing a reminder does not rewrite its past.
+- Every time a reminder is due is written out day by day and never rebuilt, so editing a reminder does not rewrite its past.
 - The data is stored where Android can read it before the first unlock. Otherwise a phone that restarts at night would stay silent until you pick it up.
 
 ## License

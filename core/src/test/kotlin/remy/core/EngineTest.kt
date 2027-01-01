@@ -15,7 +15,7 @@ class EngineTest {
     private val zone = TimeZone.of("America/Sao_Paulo")
     private fun t(s: String) = LocalDateTime.parse(s).toInstant(zone)
     private fun at(s: String, z: TimeZone = zone) = Engine(LocalDateTime.parse(s).toInstant(z), z)
-    private val pill = Reminder(name = "Losartan", times = listOf(480, 1200), alert = Alert.FULL_SCREEN)
+    private val pill = Reminder(name = "Losartan", category = Category.MED, times = listOf(480, 1200), alert = Alert.FULL_SCREEN)
     private val walk = Reminder(name = "Walk", category = Category.MOVE, times = listOf(480), nag = true, snooze = 10)
 
     // Thursday, December 31

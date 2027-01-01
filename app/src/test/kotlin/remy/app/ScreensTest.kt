@@ -75,10 +75,10 @@ class ScreensTest {
         var b = Book()
         val first = Engine(LocalDateTime.parse("2026-11-15T23:59").toInstant(zone), zone)
         listOf(
-            Reminder(name = "Losartan 50 mg", alert = Alert.FULL_SCREEN),
-            Reminder(name = "Vitamin D", unit = DoseUnit.CAPSULE),
+            Reminder(name = "Losartan 50 mg", category = Category.MED, alert = Alert.FULL_SCREEN),
+            Reminder(name = "Vitamin D", category = Category.MED, unit = DoseUnit.CAPSULE),
             Reminder(name = "Water the plants", category = Category.PLANTS, repeat = Repeat.DAYS, days = setOf(0, 3), times = listOf(630)),
-            Reminder(name = "Eye drops", unit = DoseUnit.DROP, times = listOf(840, 1320), alert = Alert.FULL_SCREEN),
+            Reminder(name = "Eye drops", category = Category.MED, unit = DoseUnit.DROP, times = listOf(840, 1320), alert = Alert.FULL_SCREEN),
             Reminder(name = "Evening walk", category = Category.MOVE, times = listOf(1110)),
         ).forEach { b = first.save(b, it) }
         val e = Engine(now, zone)
@@ -235,7 +235,7 @@ class ScreensTest {
         rule.onNodeWithText("Navigation labels").performScrollTo()
         shot("light-settings-2")
         rule.onNodeWithText("Pure black background").assertDoesNotExist()
-        rule.runOnUiThread { ui.edit(Reminder(id = 9, name = "Eye drops", alert = Alert.FULL_SCREEN)) }
+        rule.runOnUiThread { ui.edit(Reminder(id = 9, name = "Eye drops", category = Category.MED, alert = Alert.FULL_SCREEN)) }
         shot("light-form")
     }
 
@@ -345,6 +345,9 @@ class ScreensTest {
         home(b)
         rule.onNodeWithContentDescription("New reminder").performClick()
         rule.onNodeWithContentDescription("Name").performTextInput("Vitamin C")
+        rule.onNodeWithText("Dose").assertDoesNotExist()
+        shot("form-new")
+        rule.onNodeWithText("Medication").performScrollTo().performClick()
         rule.onNodeWithContentDescription("More").performClick()
         rule.onNodeWithText("Interval").performClick()
         rule.onNodeWithText("08:00, 16:00, 00:00").assertIsDisplayed()
@@ -371,7 +374,7 @@ class ScreensTest {
     @Test fun formOver() {
         store.declined = setOf("over")
         home(sample(), phone = Phone(null, over = false))
-        rule.runOnUiThread { ui.edit(Reminder(id = 9, name = "Eye drops", alert = Alert.FULL_SCREEN)) }
+        rule.runOnUiThread { ui.edit(Reminder(id = 9, name = "Eye drops", category = Category.MED, alert = Alert.FULL_SCREEN)) }
         rule.onNodeWithText("Preview the alarm").performScrollTo()
         rule.runOnUiThread { ui.say("Switch blocked? Open Remy’s app info, tap ⋮, then Allow restricted settings") }
         shot("form-over")
