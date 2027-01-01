@@ -58,7 +58,7 @@ import remy.app.Update
 import remy.app.store
 import remy.core.Alert
 
-private val ACCENTS = listOf("Lime" to 0xFFCDF24B, "Blue" to 0xFF4FA8FF, "Violet" to 0xFFA78BFF, "Coral" to 0xFFFF7A66)
+private val ACCENTS = listOf("Lime" to 0xFFCDF24B, "Blue" to 0xFF4FA8FF, "Violet" to 0xFFA78BFF, "Orange" to 0xFFFF7A00)
 private val SNOOZES = listOf(5, 10, 15, 30)
 private val LIMITS = listOf(1, 5, 10)
 

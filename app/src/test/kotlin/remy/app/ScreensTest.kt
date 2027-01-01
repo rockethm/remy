@@ -239,6 +239,19 @@ class ScreensTest {
         shot("light-form")
     }
 
+    @Test fun orange() {
+        store.set { it.copy(accent = 0xFFFF7A00) }
+        home(sample(), Settings(accent = 0xFFFF7A00))
+        shot("orange-today")
+        store.set { it.copy(light = true) }
+        shot("orange-light-today")
+        rule.runOnUiThread { ui.tab = Tab.HISTORY }
+        shot("orange-light-history")
+        rule.runOnUiThread { ui.open(Side.SETTINGS) }
+        rule.onNodeWithContentDescription("Orange").performScrollTo().assertIsDisplayed()
+        shot("orange-light-settings")
+    }
+
     @Test fun lightAlarm() {
         store.set { it.copy(light = true, accent = 0xFF4FA8FF) }
         alarm("light-alarm", three)

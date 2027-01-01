@@ -35,7 +35,7 @@ private val DEEP = mapOf(
     0xFFCDF24B to Deep(Color(0xFF607700), Color(0xFF7A9700), Color(0xFFA5CB1E)),
     0xFF4FA8FF to Deep(Color(0xFF1269C2), Color(0xFF2F8CF0), Color(0xFF3C97F2)),
     0xFFA78BFF to Deep(Color(0xFF7050D6), Color(0xFF8A68F5), Color(0xFF9575F5)),
-    0xFFFF7A66 to Deep(Color(0xFFC04530), Color(0xFFE85D45), Color(0xFFF26753)),
+    0xFFFF7A00 to Deep(Color(0xFFA94700), Color(0xFFE56400), Color(0xFFF57200)),
 )
 
 /** Every color of the app, for one accent in dark or light. */

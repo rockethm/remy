@@ -230,6 +230,13 @@ class EngineTest {
         assertThrows(IllegalArgumentException::class.java) { Backup.read("hello") }
     }
 
+    @Test fun `coral became orange`() {
+        val coral = Settings(accent = 0xFFFF7A66)
+        assertEquals(0xFFFF7A00, Backup.readSettings(Backup.writeSettings(coral)).accent)
+        assertEquals(0xFFFF7A00, Backup.read(Backup.write(Book(), coral)).settings.accent)
+        assertEquals(Settings().accent, Backup.readSettings(null).accent)
+    }
+
     @Test fun `dose text`() {
         assertEquals("1 tablet", pill.detail)
         assertEquals("1.5 tablets", pill.copy(amount = 1.5).detail)
