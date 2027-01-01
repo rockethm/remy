@@ -4,6 +4,7 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 enum class Level { NOTHING, NONE, SOME, ALL }
@@ -22,6 +23,14 @@ class History(private val book: Book, private val today: LocalDate, private val 
     fun on(date: LocalDate, reminder: Long? = null): List<Dose> =
         byDay[date].orEmpty().filter { reminder == null || it.reminderId == reminder }.sortedBy { it.dueAt(zone) }
 
+    /** Snoozed past midnight. It still counts for the day it was planned for. */
+    fun isOver(d: Dose) = d.snoozedTo?.let { it.toLocalDateTime(zone).date > d.date } == true
+
+    /** Doses of earlier days that were snoozed into [today]. Today lists them, but doesn't count them. */
+    val carried: List<Dose> = book.doses.filter {
+        it.date < today && it.snoozedTo?.toLocalDateTime(zone)?.date == today && (it.status != Status.OPEN || it.reminderId in shown)
+    }.sortedBy { it.dueAt(zone) }
+
     fun isLate(d: Dose) = d.status == Status.OPEN && d.dueAt(zone) < now
 
     /** Skipped doses don't count, for or against. */
@@ -36,7 +45,11 @@ class History(private val book: Book, private val today: LocalDate, private val 
         }
     }
 
-    /** Days in a row with everything done. Days with nothing planned don't break it, and neither does an unfinished today. */
+    /**
+     * Days in a row with everything done. Days with nothing planned don't break it, and
+     * neither does an unfinished today
+     * or a day that can still be saved, because its last dose was snoozed past midnight.
+     */
     fun streak(reminder: Long? = null): Int {
         var n = if (level(today, reminder) == Level.ALL) 1 else 0
         var day = today - DatePeriod(days = 1)
@@ -44,7 +57,7 @@ class History(private val book: Book, private val today: LocalDate, private val 
             when (level(day, reminder)) {
                 Level.ALL -> n++
                 Level.NOTHING -> {}
-                else -> return n
+                else -> if (on(day, reminder).any(::isLate)) return n
             }
             day -= DatePeriod(days = 1)
         }

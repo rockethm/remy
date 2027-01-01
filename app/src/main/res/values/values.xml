@@ -2,11 +2,16 @@
 <resources>
     <string name="app_name">Remy</string>
     <color name="background">#0B0B0A</color>
+    <color name="background_light">#F7F5EF</color>
     <color name="lime">#CDF24B</color>
     <style name="Theme.Remy" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:colorBackground">@color/background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <style name="Theme.Remy.Light">
+        <item name="android:windowBackground">@color/background_light</item>
+        <item name="android:colorBackground">@color/background_light</item>
     </style>
 </resources>

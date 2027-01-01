@@ -138,21 +138,21 @@ fun AlarmScreen(
                 val size = if (!many) minOf(vw * 34, vh * 21, 148.dp) else if (open) minOf(vw * 20, vh * 11, 84.dp) else minOf(vw * 30, vh * 16, 128.dp)
                 BigTime(clock(lines.first().minute), size)
                 if (!many) {
-                    Txt(lines[0].name, fit(26, 4.5f, 38).value, Modifier.padding(top = fit(6, 2f, 20)).semantics { heading() }, weight = 600, color = l.accent, line = 1.12f, spacing = -0.02f, align = TextAlign.Center)
-                    if (lines[0].detail.isNotEmpty()) Txt(lines[0].detail, 18f, Modifier.padding(top = 4.dp), color = Soft, align = TextAlign.Center)
+                    Txt(lines[0].name, fit(26, 4.5f, 38).value, Modifier.padding(top = fit(6, 2f, 20)).semantics { heading() }, weight = 600, color = l.accentLine, line = 1.12f, spacing = -0.02f, align = TextAlign.Center)
+                    if (lines[0].detail.isNotEmpty()) Txt(lines[0].detail, 18f, Modifier.padding(top = 4.dp), color = look.soft, align = TextAlign.Center)
                 } else if (!open) {
-                    Txt("${lines.size} reminders", fit(24, 4f, 34).value, Modifier.padding(top = fit(6, 2f, 20)).semantics { heading() }, weight = 600, color = l.accent, line = 1.12f, spacing = -0.02f)
+                    Txt("${lines.size} reminders", fit(24, 4f, 34).value, Modifier.padding(top = fit(6, 2f, 20)).semantics { heading() }, weight = 600, color = l.accentLine, line = 1.12f, spacing = -0.02f)
                     Column(Modifier.padding(top = fit(4, 1.2f, 12)).fillMaxWidth().tap { open = true; last = false }.padding(12.dp, 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         lines.forEach { r ->
                             val on = r.key !in off
                             BasicText(buildAnnotatedString {
                                 withStyle(SpanStyle(fontWeight = FontWeight(600))) { append(r.name) }
                                 if (r.detail.isNotEmpty()) append(" · ${r.detail}")
-                            }, Modifier.padding(vertical = 2.dp), type(18f, color = if (on) Ink else Faint, align = TextAlign.Center).copy(textDecoration = if (on) null else TextDecoration.LineThrough))
+                            }, Modifier.padding(vertical = 2.dp), type(18f, color = if (on) look.ink else look.faint, align = TextAlign.Center).copy(textDecoration = if (on) null else TextDecoration.LineThrough))
                         }
                         Row(Modifier.padding(top = 8.dp, bottom = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                            Txt("Choose which", 16f, weight = 500, color = Muted)
-                            Ico("down", 18.dp, Muted, 2f)
+                            Txt("Choose which", 16f, weight = 500, color = look.muted)
+                            Ico("down", 18.dp, look.muted, 2f)
                         }
                     }
                 } else {
@@ -169,17 +169,17 @@ fun AlarmScreen(
                                 Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Txt(r.name, 18f, weight = 600, color = if (on) Ink else Faint, line = 1.25f)
-                                    if (r.detail.isNotEmpty()) Txt(r.detail, 15f, color = Muted)
+                                    Txt(r.name, 18f, weight = 600, color = if (on) look.ink else look.faint, line = 1.25f)
+                                    if (r.detail.isNotEmpty()) Txt(r.detail, 15f, color = look.muted)
                                 }
                                 Tick(on)
                             }
                         }
                     }
-                    Txt(if (last) "Keep at least one ticked" else "Unticked ones stay open on Today", 15f, Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = if (last) Ink else Muted)
+                    Txt(if (last) "Keep at least one ticked" else "Unticked ones stay open on Today", 15f, Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = if (last) look.ink else look.muted)
                     Row(Modifier.tap { open = false; last = false }.height(44.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                        Txt("Hide list", 16f, weight = 500, color = Muted)
-                        Ico("up", 18.dp, Muted, 2f)
+                        Txt("Hide list", 16f, weight = 500, color = look.muted)
+                        Ico("up", 18.dp, look.muted, 2f)
                     }
                 }
             }
@@ -194,7 +194,7 @@ fun AlarmScreen(
                 else -> "All ${lines.size} done"
             }
             var take by remember { mutableStateOf<LayoutCoordinates?>(null) }
-            Pill(verb, Modifier.fillMaxWidth().onPlaced { take = it }, fit(56, 9f, 76), l.accent, OnAccent, size = 22f, weight = 700) {
+            Pill(verb, Modifier.fillMaxWidth().onPlaced { take = it }, fit(56, 9f, 76), l.accent, look.onAccent, size = 22f, weight = 700) {
                 if (pouring) return@Pill
                 pouring = true
                 onHush()
@@ -207,11 +207,11 @@ fun AlarmScreen(
                 }
             }
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(38.dp)).background(Tray).border(1.dp, Edge, RoundedCornerShape(38.dp)).padding(fit(3, 0.9f, 7)),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(38.dp)).background(look.tray).border(1.dp, look.edge, RoundedCornerShape(38.dp)).padding(fit(3, 0.9f, 7)),
                 Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
             ) {
                 val key = fit(52, 7.5f, 60)
-                RoundKey("minus", "Snooze for less", key, Tag, glyph = 26.dp) { mins = (mins - 5).coerceAtLeast(5) }
+                RoundKey("minus", "Snooze for less", key, l.step, glyph = 26.dp) { mins = (mins - 5).coerceAtLeast(5) }
                 Column(
                     Modifier.weight(1f).tap("Snooze $mins min, rings again at $again") { if (!pouring) { onHush(); onSnooze(keys, mins) } }.height(52.dp),
                     Arrangement.Center, Alignment.CenterHorizontally,
@@ -221,11 +221,11 @@ fun AlarmScreen(
                         Roll(mins / 5, type(19f, 600, line = 23 / 19f), 23f) { i -> if (i in 1..12) "${i * 5}" else null }
                         Txt("min", 19f, weight = 600, line = 23 / 19f, maxLines = 1)
                     }
-                    Txt("Rings again at $again", 14f, color = Muted, maxLines = 1)
+                    Txt("Rings again at $again", 14f, color = look.muted, maxLines = 1)
                 }
-                RoundKey("plus", "Snooze for longer", key, Tag, glyph = 26.dp) { mins = (mins + 5).coerceAtMost(60) }
+                RoundKey("plus", "Snooze for longer", key, l.step, glyph = 26.dp) { mins = (mins + 5).coerceAtMost(60) }
             }
-            Pill(if (many) "Skip $count" else "Skip this one", Modifier.fillMaxWidth(), fit(46, 6.5f, 56), ink = Soft, size = 17f) { if (!pouring) { onHush(); onSkip(keys) } }
+            Pill(if (many) "Skip $count" else "Skip this one", Modifier.fillMaxWidth(), fit(46, 6.5f, 56), ink = look.soft, size = 17f) { if (!pouring) { onHush(); onSkip(keys) } }
         }
     }
     // The accent color floods the screen from the button, and a big check is drawn on it.
@@ -243,7 +243,7 @@ fun AlarmScreen(
                     scale(s, Offset.Zero) {
                         part.rewind()
                         line.getSegment(0f, line.length * check.value, part)
-                        drawPath(part, OnAccent, style = Stroke(2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        drawPath(part, l.onAccent, style = Stroke(2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
                     }
                 }
             }
@@ -251,18 +251,17 @@ fun AlarmScreen(
     }
 }
 
-private val Tray = Color(0xFF1F1F1D)
-
 /** Centered on the ink of the digits, not on their equal-width slots, so a leading 1 doesn't push it aside. */
 @Composable
 private fun BigTime(text: String, size: Dp) {
     val context = LocalContext.current
-    val paint = remember {
+    val ink = look.ink
+    val paint = remember(ink) {
         Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             typeface = ResourcesCompat.getFont(context, R.font.hanken_grotesk)
             fontVariationSettings = "'wght' 600"
             letterSpacing = -0.05f
-            color = Ink.toArgb()
+            color = ink.toArgb()
         }
     }
     val box = remember { Rect() }
@@ -276,7 +275,7 @@ private fun BigTime(text: String, size: Dp) {
 /** A wave runs across the whole screen for as long as it rings. */
 @Composable
 private fun Wave(modifier: Modifier) {
-    val accent = look.accent
+    val accent = look.accentLine
     val move by rememberInfiniteTransition(label = "wave").animateFloat(0f, 48f, infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart), label = "wave")
     val wide = LocalWindowInfo.current.containerSize.width
     val path = remember(wide) {

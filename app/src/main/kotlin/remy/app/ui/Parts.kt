@@ -97,10 +97,11 @@ fun Ico(name: String, size: Dp, tint: Color, stroke: Float = 1.6f, modifier: Mod
 fun Modifier.tap(label: String? = null, wide: Boolean = false, still: Boolean = false, role: Role = Role.Button, enabled: Boolean = true, onClick: () -> Unit) = composed {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
+    val veil = look.veil
     val p by animateFloatAsState(if (pressed) 1f else 0f, tween(if (wide) (if (pressed) 0 else 100) else if (pressed) 40 else 80, easing = EaseOut), label = "press")
     this
         .then(if (wide || still) Modifier else Modifier.graphicsLayer { scaleX = 1f - 0.02f * p; scaleY = scaleX })
-        .then(if (wide) Modifier.drawBehind { if (p > 0f) drawRect(Color.White, alpha = 0.07f * p) } else Modifier)
+        .then(if (wide) Modifier.drawBehind { if (p > 0f) drawRect(veil, alpha = 0.07f * p) } else Modifier)
         .clickable(source, null, enabled, role = role, onClick = onClick)
         .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
 }
@@ -109,7 +110,7 @@ fun Modifier.tap(label: String? = null, wide: Boolean = false, still: Boolean = 
 fun Title(text: String, modifier: Modifier = Modifier) = Txt(text, 32f, modifier.semantics { heading() }, weight = 600, line = 1.15f, spacing = -0.02f)
 
 @Composable
-fun Heading(text: String, modifier: Modifier = Modifier) = Txt(text, 16f, modifier.padding(horizontal = 4.dp).semantics { heading() }, weight = 500, color = Muted)
+fun Heading(text: String, modifier: Modifier = Modifier) = Txt(text, 16f, modifier.padding(horizontal = 4.dp).semantics { heading() }, weight = 500, color = look.muted)
 
 @Composable
 fun Section(title: String, content: @Composable ColumnScope.() -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -117,7 +118,8 @@ fun Section(title: String, content: @Composable ColumnScope.() -> Unit) = Column
     content()
 }
 
-fun Modifier.card(radius: Dp = 28.dp, fill: Color = Card, edge: Color = CardEdge): Modifier =
+@Composable
+fun Modifier.card(radius: Dp = 28.dp, fill: Color = look.card, edge: Color = look.cardEdge): Modifier =
     clip(RoundedCornerShape(radius)).background(fill).border(1.dp, edge, RoundedCornerShape(radius))
 
 /** A card of rows with a thin line between them. */
@@ -132,17 +134,17 @@ fun <T> Rows(items: List<T>, id: (T) -> Any, row: @Composable (T) -> Unit) = Col
 }
 
 @Composable
-fun Line() = Spacer(Modifier.fillMaxWidth().height(1.dp).background(Divider))
+fun Line() = Spacer(Modifier.fillMaxWidth().height(1.dp).background(look.divider))
 
 @Composable
-fun RoundKey(icon: String, label: String, size: Dp = 52.dp, fill: Color = Key, edge: Color? = null, glyph: Dp = 22.dp, stroke: Float = 2f, onClick: () -> Unit) = Box(
+fun RoundKey(icon: String, label: String, size: Dp = 52.dp, fill: Color = look.key, edge: Color? = null, glyph: Dp = 22.dp, stroke: Float = 2f, onClick: () -> Unit) = Box(
     Modifier.tap(label, onClick = onClick).size(size).clip(RoundedCornerShape(50)).background(fill)
         .then(if (edge != null) Modifier.border(1.dp, edge, RoundedCornerShape(50)) else Modifier),
     Alignment.Center,
-) { Ico(icon, glyph, Ink, stroke) }
+) { Ico(icon, glyph, look.ink, stroke) }
 
 @Composable
-fun Pill(text: String, modifier: Modifier = Modifier, height: Dp = 52.dp, fill: Color = Color.Transparent, ink: Color = Ink, edge: Color? = null, size: Float = 16f, weight: Int = 600, label: String? = null, onClick: () -> Unit) = Box(
+fun Pill(text: String, modifier: Modifier = Modifier, height: Dp = 52.dp, fill: Color = Color.Transparent, ink: Color = look.ink, edge: Color? = null, size: Float = 16f, weight: Int = 600, label: String? = null, onClick: () -> Unit) = Box(
     modifier.tap(label, onClick = onClick).height(height).clip(RoundedCornerShape(50)).background(fill)
         .then(if (edge != null) Modifier.border(1.dp, edge, RoundedCornerShape(50)) else Modifier),
     Alignment.Center,
@@ -150,12 +152,12 @@ fun Pill(text: String, modifier: Modifier = Modifier, height: Dp = 52.dp, fill: 
 
 /** One option of a set. The change is close to instant, and nothing slides. */
 @Composable
-fun Chip(on: Boolean, modifier: Modifier = Modifier, radius: Dp = 26.dp, label: String? = null, edge: Color = Edge, onClick: () -> Unit, content: @Composable (Color) -> Unit) {
+fun Chip(on: Boolean, modifier: Modifier = Modifier, radius: Dp = 26.dp, label: String? = null, edge: Color = look.edge, onClick: () -> Unit, content: @Composable (Color) -> Unit) {
     val l = look
     val spec = tween<Color>(FADE, easing = { it })
     val fill by animateColorAsState(if (on) l.chip else l.chip.copy(alpha = 0f), spec, label = "fill")
-    val line by animateColorAsState(if (on) l.accent else edge, spec, label = "line")
-    val ink by animateColorAsState(if (on) Ink else Soft, spec, label = "ink")
+    val line by animateColorAsState(if (on) l.chipEdge else edge, spec, label = "line")
+    val ink by animateColorAsState(if (on) look.ink else look.soft, spec, label = "ink")
     Box(
         modifier.tap(label, onClick = onClick).semantics { selected = on }.clip(RoundedCornerShape(radius)).background(fill).border(1.dp, line, RoundedCornerShape(radius)),
         Alignment.Center,
@@ -170,8 +172,8 @@ fun Switch(on: Boolean) {
     val slow = tween<Dp>(160, easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f))
     val left by animateDpAsState(if (on) 24.dp else 4.dp, if (on) slow else fast, label = "left")
     val right by animateDpAsState(if (on) 4.dp else 24.dp, if (on) fast else slow, label = "right")
-    val track by animateColorAsState(if (on) l.accent else Track, tween(120), label = "track")
-    val knob by animateColorAsState(if (on) OnAccent else Soft, tween(120), label = "knob")
+    val track by animateColorAsState(if (on) l.track else l.rail, tween(120), label = "track")
+    val knob by animateColorAsState(if (on) l.knobOn else l.knobOff, tween(120), label = "knob")
     Spacer(Modifier.size(50.dp, 30.dp).drawBehind {
         drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2))
         drawRoundRect(knob, Offset(left.toPx(), 4.dp.toPx()), Size(size.width - left.toPx() - right.toPx(), 22.dp.toPx()), CornerRadius(11.dp.toPx()))
@@ -187,7 +189,7 @@ fun Tick(on: Boolean, late: Boolean = false) {
     val l = look
     val fill by animateFloatAsState(if (on) 1f else 0f, tween(380, easing = Pour), label = "fill")
     val draw by animateFloatAsState(if (on) 1f else 0f, tween(200, 160, EaseOut), label = "check")
-    val rim by animateColorAsState(if (on) l.accent else if (late) Ink else Ghost, tween(200), label = "rim")
+    val rim by animateColorAsState(if (on) l.accent else if (late) l.lateRim else l.ghost, tween(200), label = "rim")
     val part = remember { Path() }
     Spacer(Modifier.size(30.dp).clip(RoundedCornerShape(50)).drawBehind {
         if (fill > 0f) translate(-24.dp.toPx() * fill, (34 - 42 * fill).dp.toPx()) { scale(density, Offset.Zero) { drawPath(wave, l.accent) } }
@@ -197,7 +199,7 @@ fun Tick(on: Boolean, late: Boolean = false) {
             scale(18 * density / 24, Offset.Zero) {
                 part.rewind()
                 checkMeasure.getSegment(0f, checkMeasure.length * draw, part)
-                drawPath(part, OnAccent, style = Stroke(2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(part, l.onAccent, style = Stroke(2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
         }
     })
@@ -255,7 +257,7 @@ fun Stepper(less: String, more: String, spoken: String, onLess: () -> Unit, onMo
 @Composable
 fun RowScope.Words(name: String, sub: String?) = Column(Modifier.weight(1f)) {
     Txt(name, 17f, weight = 500)
-    if (sub != null) Txt(sub, 15f, color = Muted)
+    if (sub != null) Txt(sub, 15f, color = look.muted)
 }
 
 @Composable
@@ -263,7 +265,7 @@ fun SwitchRow(icon: String, name: String, sub: String, on: Boolean, onClick: () 
     Modifier.fillMaxWidth().tap(wide = true, role = Role.Switch, onClick = onClick).semantics { toggleableState = ToggleableState(on) }.padding(16.dp, 15.dp),
     Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
 ) {
-    Ico(icon, 26.dp, IconInk)
+    Ico(icon, 26.dp, look.icon)
     Words(name, sub)
     Switch(on)
 }

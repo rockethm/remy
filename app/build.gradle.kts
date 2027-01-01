@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.rockethm.remy"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
-        versionName = "0.1.4"
+        versionCode = 6
+        versionName = "0.1.5"
     }
     // Signs release builds when local.properties names a key. The key itself never goes into git.
     val local = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
@@ -65,24 +65,30 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
 }
 
-/** Fails the build when the finished app asks for network access, whoever added it. */
-abstract class CheckOffline : DefaultTask() {
-    @get:InputFile abstract val manifest: RegularFileProperty
+/** Fails the build when a library adds a permission that the app's own manifest doesn't ask for. */
+abstract class CheckPermissions : DefaultTask() {
+    @get:InputFile abstract val own: RegularFileProperty
+    @get:InputFile abstract val merged: RegularFileProperty
+    @get:Input abstract val id: Property<String>
     @get:OutputFile abstract val report: RegularFileProperty
 
+    private fun RegularFileProperty.permissions() =
+        Regex("<uses-permission[^>]*?android:name=\"([^\"]+)\"(?![^>]*tools:node=\"remove\")").findAll(get().asFile.readText()).map { it.groupValues[1] }.toSet()
+
     @TaskAction fun check() {
-        val found = Regex("uses-permission[^>]*\"(android\\.permission\\.(?:INTERNET|ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE|CHANGE_NETWORK_STATE))\"")
-            .findAll(manifest.get().asFile.readText()).map { it.groupValues[1] }.toList()
-        if (found.isNotEmpty()) throw GradleException("The app must stay offline, but its manifest asks for: ${found.joinToString()}")
-        report.get().asFile.writeText("offline\n")
+        val extra = merged.permissions().filterNot { it.startsWith(id.get()) } - own.permissions()
+        if (extra.isNotEmpty()) throw GradleException("A library asks for: ${extra.joinToString()}")
+        report.get().asFile.writeText(merged.permissions().joinToString("\n"))
     }
 }
 
 androidComponents.onVariants { variant ->
     val name = variant.name.replaceFirstChar { it.uppercase() }
-    val check = tasks.register<CheckOffline>("check${name}Offline") {
-        manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
-        report = layout.buildDirectory.file("reports/offline/${variant.name}.txt")
+    val check = tasks.register<CheckPermissions>("check${name}Permissions") {
+        own = layout.projectDirectory.file("src/main/AndroidManifest.xml")
+        merged = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
+        id = variant.applicationId
+        report = layout.buildDirectory.file("reports/permissions/${variant.name}.txt")
     }
     tasks.matching { it.name == "package$name" || it.name == "bundle$name" }.configureEach { dependsOn(check) }
 }

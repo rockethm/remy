@@ -73,11 +73,11 @@ fun FormPage(ui: Ui, view: View, phone: Phone) = Column(Modifier.fillMaxSize().i
             Heading("What should I remind you about?")
             BasicTextField(
                 d.name, { t -> set { copy(name = t.take(80)) } }, Modifier.fillMaxWidth().semantics { contentDescription = "Name" }, singleLine = true,
-                textStyle = type(20f, 500), cursorBrush = SolidColor(look.accent),
+                textStyle = type(20f, 500), cursorBrush = SolidColor(look.accentLine),
                 keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { focus.clearFocus() },
             ) { field ->
-                Box(Modifier.height(60.dp).card(30.dp, edge = Edge).padding(horizontal = 22.dp), Alignment.CenterStart) {
-                    if (d.name.isEmpty()) Txt("Name", 20f, weight = 500, color = Faint)
+                Box(Modifier.height(60.dp).card(30.dp, edge = look.edge).padding(horizontal = 22.dp), Alignment.CenterStart) {
+                    if (d.name.isEmpty()) Txt("Name", 20f, weight = 500, color = look.faint)
                     field()
                 }
             }
@@ -144,9 +144,10 @@ fun FormPage(ui: Ui, view: View, phone: Phone) = Column(Modifier.fillMaxSize().i
             }
         }
         Section(if (d.repeat == Repeat.HOURS) "Starting at" else "Time") {
+            val dashes = look.off
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 (if (d.repeat == Repeat.HOURS) d.times.take(1) else d.times).forEachIndexed { k, t ->
-                    Box(Modifier.tap("Change ${clock(t)}") { focus.clearFocus(); ui.picking = Picking(k, t) }.height(60.dp).card(30.dp, edge = Edge).padding(horizontal = 22.dp), Alignment.Center) {
+                    Box(Modifier.tap("Change ${clock(t)}") { focus.clearFocus(); ui.picking = Picking(k, t) }.height(60.dp).card(30.dp, edge = look.edge).padding(horizontal = 22.dp), Alignment.Center) {
                         Txt(clock(t), 24f, weight = 600, spacing = -0.01f)
                     }
                 }
@@ -154,19 +155,19 @@ fun FormPage(ui: Ui, view: View, phone: Phone) = Column(Modifier.fillMaxSize().i
                     Modifier.tap { focus.clearFocus(); ui.picking = Picking(d.times.size, 1200) }.height(60.dp).drawBehind {
                         val w = 1.dp.toPx()
                         val dash = PathEffect.dashPathEffect(floatArrayOf(4 * w, 3 * w))
-                        drawRoundRect(Off, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(size.height / 2), Stroke(w, pathEffect = dash))
+                        drawRoundRect(dashes, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(size.height / 2), Stroke(w, pathEffect = dash))
                     }.padding(horizontal = 22.dp), Alignment.Center,
-                ) { Txt("Add time", 16f, weight = 500, color = IconInk) }
+                ) { Txt("Add time", 16f, weight = 500, color = look.icon) }
             }
-            if (d.repeat == Repeat.HOURS) Txt(d.inOrder().joinToString { clock(it) }, 15f, Modifier.padding(horizontal = 4.dp), color = Muted)
+            if (d.repeat == Repeat.HOURS) Txt(d.inOrder().joinToString { clock(it) }, 15f, Modifier.padding(horizontal = 4.dp), color = look.muted)
         }
         HowToRemind(ui, view, phone, d, ::set)
-        if (d.id != 0L) Pill("Delete reminder", Modifier.fillMaxWidth(), 56.dp, edge = Edge, size = 17f) { ui.delete() }
+        if (d.id != 0L) Pill("Delete reminder", Modifier.fillMaxWidth(), 56.dp, edge = look.edge, size = 17f) { ui.delete() }
     }
     val named = d.name.isNotBlank()
-    Spacer(Modifier.fillMaxWidth().height(1.dp).background(CardEdge))
+    Spacer(Modifier.fillMaxWidth().height(1.dp).background(look.cardEdge))
     Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = maxOf(20.dp, bottomInset() + 8.dp))) {
-        Pill(if (d.id == 0L) "Save reminder" else "Save changes", Modifier.fillMaxWidth(), 60.dp, if (named) look.accent else Key, if (named) OnAccent else Muted, size = 18f) {
+        Pill(if (d.id == 0L) "Save reminder" else "Save changes", Modifier.fillMaxWidth(), 60.dp, if (named) look.accent else look.key, if (named) look.onAccent else look.muted, size = 18f) {
             focus.clearFocus()
             ui.save()
         }
@@ -193,12 +194,12 @@ private fun ColumnScope.HowToRemind(ui: Ui, view: View, phone: Phone, d: Reminde
     val activity = LocalActivity.current
     val allowOver = rememberAllowOver(ui)
     if (!note && !(phone.full && phone.over)) Row(
-        Modifier.fillMaxWidth().card(edge = Edge).tap(wide = true) {
+        Modifier.fillMaxWidth().card(edge = look.edge).tap(wide = true) {
             if (phone.full) allowOver()
             else if (activity?.go(fullScreenSettings(activity)) != true) ui.say("Look for full-screen notifications in the phone’s settings")
         }.padding(16.dp, 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
     ) {
-        Ico("phone", 26.dp, look.accent)
+        Ico("phone", 26.dp, look.accentLine)
         if (phone.full) Words("Also open while I use the phone", "Without this, it only fills a locked screen. Tap to allow")
         else Words("Alarms can’t fill the screen", "Your phone is blocking it. Tap to allow")
     }
@@ -206,7 +207,7 @@ private fun ColumnScope.HowToRemind(ui: Ui, view: View, phone: Phone, d: Reminde
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 14.dp), Arrangement.spacedBy(12.dp)) {
             Column {
                 Txt(if (note) "Snooze for" else "Snooze starts at", 17f, weight = 500)
-                Txt(if (note) "What the notification’s Snooze button does" else "Change it with − and + while it rings", 15f, color = Muted)
+                Txt(if (note) "What the notification’s Snooze button does" else "Change it with − and + while it rings", 15f, color = look.muted)
             }
             Stepper("Shorter snooze", "Longer snooze", "${d.snooze} min", { set { copy(snooze = (snooze - 5).coerceAtLeast(5)) } }, { set { copy(snooze = (snooze + 5).coerceAtMost(60)) } }) {
                 Roll(d.snooze / 5, type(24f, 600, line = 32 / 24f), 32f) { i -> if (i in 1..12) "${i * 5}" else null }
@@ -216,7 +217,7 @@ private fun ColumnScope.HowToRemind(ui: Ui, view: View, phone: Phone, d: Reminde
         Line()
         if (note) SwitchRow("refresh", "Keep reminding me", "Every ${d.snooze} min until I answer", d.nag) { set { copy(nag = !nag) } }
         else Row(Modifier.fillMaxWidth().tap(wide = true) { ui.message = null; ui.preview = previewOf(d, view) }.padding(16.dp, 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            Ico("play", 26.dp, IconInk)
+            Ico("play", 26.dp, look.icon)
             Txt("Preview the alarm", 17f, weight = 500)
         }
     }
@@ -241,7 +242,7 @@ private fun MiniPhone(a: Alert, on: Boolean, ink: Color) {
     val spec = tween<Color>(FADE, easing = { it })
     val full = a == Alert.FULL_SCREEN
     val screen by animateColorAsState(if (on && full) l.screen else l.screen.copy(alpha = 0f), spec, label = "screen")
-    val mark by animateColorAsState(if (on) l.accent else Faint, spec, label = "mark")
+    val mark by animateColorAsState(if (on) l.accentLine else l.faint, spec, label = "mark")
     Spacer(Modifier.size(52.dp, 84.dp).drawBehind {
         scale(density, Offset.Zero) {
             val o = Offset(1.5f, 1.5f)

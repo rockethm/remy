@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.toLocalDateTime
 import remy.app.Store
 import remy.app.dueMinute
 import remy.core.Book
@@ -30,6 +31,9 @@ class Message(val text: String, val undo: (() -> Unit)? = null)
 /** The time being picked: its place in the list of times, and its value. */
 data class Picking(val place: Int, val minute: Int)
 
+/** A dose about to be snoozed, and for how long. */
+data class Snoozing(val dose: Dose, val reminder: Reminder, val minutes: Int)
+
 /** Everything a page needs to draw, at one moment. */
 class View(val book: Book, val settings: Settings, val now: Instant, val zone: TimeZone, val today: LocalDate) {
     val history = History(book, today, now, zone)
@@ -44,6 +48,9 @@ class Ui(private val store: Store) {
     var lastSide by mutableStateOf<Side?>(null)
     var draft by mutableStateOf(Reminder())
     var picking by mutableStateOf<Picking?>(null)
+    var snoozing by mutableStateOf<Snoozing?>(null)
+    var ask by mutableStateOf<Ask?>(null)
+    val updates get() = store.updates
     var preview by mutableStateOf<List<AlarmLine>?>(null)
     var message by mutableStateOf<Message?>(null)
     /** Goes up each time the app comes back to the front, to look at the phone's settings again. */
@@ -79,6 +86,7 @@ class Ui(private val store: Store) {
     fun close() {
         side = null
         picking = null
+        ask = null
     }
 
     fun say(text: String, undo: (() -> Unit)? = null) { message = Message(text, undo) }
@@ -97,10 +105,45 @@ class Ui(private val store: Store) {
         if (tell) act(d, if (open) "${r.name} done" else "${r.name} not done", f) else store.edit(f)
     }
 
-    fun snooze(d: Dose, r: Reminder) {
+    fun startSnooze(d: Dose, r: Reminder) {
+        message = null
+        snoozing = Snoozing(d, r, LATER.firstOrNull { it >= r.snooze } ?: LATER.last())
+    }
+
+    fun snooze(d: Dose, minutes: Int) {
+        snoozing = null
         val zone = TimeZoneContext.System.currentTimeZone()
-        val after = Engine(Clock.System.now(), zone).snooze(Book(doses = listOf(d)), listOf(d.id), r.snooze).doses.single()
-        act(d, "Snoozed to ${clock(after.dueMinute(zone))}") { snooze(it, listOf(d.id), r.snooze) }
+        val after = Engine(Clock.System.now(), zone).snooze(Book(doses = listOf(d)), listOf(d.id), minutes).doses.single()
+        val over = after.dueAt(zone).toLocalDateTime(zone).date > d.date
+        act(d, "Snoozed to ${clock(after.dueMinute(zone))}" + if (over) ", counts for ${d.date.dayName()}" else "") { snooze(it, listOf(d.id), minutes) }
+    }
+
+    fun unsnooze(d: Dose) {
+        snoozing = null
+        act(d, "Back to ${clock(d.minute)}") { unsnooze(it, listOf(d.id)) }
+    }
+
+    /** Looks for an update, and asks before the first time it goes online. */
+    fun check(online: Boolean) {
+        message = null
+        if (online) updates.check() else ask = Ask.ONLINE_AND_CHECK
+    }
+
+    fun allowOnline(ask: Ask) {
+        setting { it.copy(online = true, weekly = it.weekly || ask == Ask.ONLINE_WEEKLY) }
+        if (ask != Ask.ONLINE) updates.check()
+    }
+
+    fun goOffline() {
+        setting { it.copy(online = false, weekly = false) }
+        updates.stop()
+        say("Remy stays offline")
+    }
+
+    /** Android has to allow installs from this app once, which makes no sense to ask before there is something to install. */
+    fun download(mayInstall: Boolean) {
+        message = null
+        if (mayInstall) updates.download() else ask = Ask.INSTALL
     }
 
     fun turn(r: Reminder) = store.edit { turn(it, r.id, !r.on) }

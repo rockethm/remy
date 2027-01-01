@@ -47,6 +47,8 @@ class Store(private val context: Context) {
     private val _settings = MutableStateFlow(Backup.readSettings(prefs.getString("json", null)))
     val settings: StateFlow<Settings> = _settings
 
+    val updates by lazy { Updates(context, scope, early.getSharedPreferences("updates", Context.MODE_PRIVATE)) { settings.value.online } }
+
     /**
      * The permissions the person said "Not now" to. It holds until the next version of the app, which asks once more.
      * Not part of a backup, as a new phone needs them again.
@@ -103,7 +105,8 @@ class Store(private val context: Context) {
     suspend fun restore(text: String) {
         val b = Backup.read(text)
         change { b.book }
-        set { b.settings }
+        // Going online is a choice for this phone, so a file can't make it.
+        set { b.settings.copy(online = it.online, weekly = it.weekly) }
         // What was missed since the backup was made should not all alert at once.
         change { book ->
             leave(fill(book), fill(book).doses.filter { it.status == Status.OPEN && it.dueAt(TimeZoneContext.System.currentTimeZone()) < Clock.System.now() }.map { it.id })

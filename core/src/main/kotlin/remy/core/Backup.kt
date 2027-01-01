@@ -14,6 +14,11 @@ data class Settings(
     val accent: Long = 0xFFCDF24B,
     val black: Boolean = false,
     val labels: Boolean = true,
+    val light: Boolean = false,
+    /** The person allowed the app to go online, which it only does to look for updates. */
+    val online: Boolean = false,
+    /** Look for an update by itself, at most once a week, when the app is opened. */
+    val weekly: Boolean = false,
 )
 
 @Serializable

@@ -103,6 +103,9 @@ const val DAY = 24 * 60
 
 fun clock(minute: Int): String = "${minute / 60 % 24}".padStart(2, '0') + ":" + "${minute % 60}".padStart(2, '0')
 
+/** A length of time in minutes, as in "45 min" or "1 h 30". */
+fun span(minutes: Int): String = if (minutes < 60) "$minutes min" else "${minutes / 60} h" + if (minutes % 60 > 0) " ${minutes % 60}" else ""
+
 val DAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 fun Reminder.describe(): String {

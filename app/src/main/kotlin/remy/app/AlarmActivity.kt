@@ -43,7 +43,7 @@ class AlarmActivity : ComponentActivity() {
     private var answered by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        darkBars()
+        dress(store.settings.value)
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true)

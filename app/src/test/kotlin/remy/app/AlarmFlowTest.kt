@@ -156,6 +156,11 @@ class AlarmFlowTest {
         val text = store.backup()
         store.change { delete(it, 1) }
         assertTrue(runCatching { store.restore("nope") }.isFailure)
+        store.set { it.copy(online = true) }
+        val open = store.backup()
+        store.set { it.copy(online = false) }
+        store.restore(open)
+        assertEquals("a file can't allow going online", false, store.settings.value.online)
         store.restore(text)
         assertEquals("Walk", store.book.value!!.reminders.single { !it.deleted }.name)
         assertEquals(store.book.value, Store(app).also { it.wake() }.book.value)

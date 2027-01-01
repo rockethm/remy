@@ -2,6 +2,7 @@ package remy.app
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -18,6 +21,8 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
 import androidx.activity.ComponentActivity
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -32,6 +37,7 @@ import remy.app.ui.AlarmLine
 import remy.app.ui.AlarmScreen
 import remy.app.ui.Home
 import remy.app.ui.Phone
+import remy.app.ui.Problem
 import remy.app.ui.Side
 import remy.app.ui.Tab
 import remy.app.ui.Ui
@@ -100,6 +106,10 @@ class ScreensTest {
         shot("settings")
     }
 
+    /** A swipe on the page's title, clear of the calendar. */
+    private fun androidx.compose.ui.test.TouchInjectionScope.above(from: Float, to: Float) =
+        swipe(Offset(from, 70.dp.toPx()), Offset(to, 70.dp.toPx()), 200)
+
     private fun swipe(act: androidx.compose.ui.test.TouchInjectionScope.() -> Unit): Tab {
         rule.onRoot().performTouchInput(act)
         rule.waitForIdle()
@@ -115,14 +125,14 @@ class ScreensTest {
         assertEquals(Tab.TODAY, swipe { swipeLeft(centerX, centerX - width * 0.2f, 1500) })
         assertEquals(Tab.REMINDERS, swipe { swipeLeft(centerX, centerX - width * 0.2f, 60) })
         assertEquals(Tab.HISTORY, swipe { swipeLeft() })
-        assertEquals(Tab.HISTORY, swipe { swipeLeft() })
+        assertEquals(Tab.HISTORY, swipe { above(right - 20, left + 20) })
         shot("swiped")
         // The row of filters keeps its own swipes.
         rule.onNodeWithText("Everything").performTouchInput { swipeLeft() }
         rule.waitForIdle()
         assertEquals(Tab.HISTORY, ui.tab)
         rule.onRoot().performTouchInput {
-            down(center)
+            down(Offset(centerX, 70.dp.toPx()))
             repeat(10) { moveBy(Offset(width * 0.045f, 0f)) }
         }
         shot("swipe-half")
@@ -136,6 +146,134 @@ class ScreensTest {
         rule.runOnUiThread { ui.open(Side.SETTINGS) }
         assertEquals(Tab.TODAY, swipe { swipeLeft() })
         assertEquals(Side.SETTINGS, ui.side)
+    }
+
+    @Test fun months() {
+        home(sample())
+        rule.runOnUiThread { ui.tab = Tab.HISTORY }
+        rule.waitForIdle()
+        val card = { rule.onNodeWithContentDescription("December 2026") }
+        // The newest month gives way a little and comes back. The tab never changes.
+        card().performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        card().assertIsDisplayed()
+        card().performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(width * 0.09f, 0f)) }
+        }
+        shot("month-half")
+        rule.onRoot().performTouchInput { advanceEventTime(500); up() }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("November 2026").assertIsDisplayed()
+        rule.onNodeWithText("Monday, November 30").performScrollTo()
+        assertEquals(Tab.HISTORY, ui.tab)
+        rule.onNodeWithContentDescription("November 2026").performScrollTo().performTouchInput { swipeRight() }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("November 2026").assertIsDisplayed()
+        shot("month-november")
+        rule.onNodeWithContentDescription("Next month").performClick()
+        rule.waitForIdle()
+        card().assertIsDisplayed()
+        // A day of the month on show can be picked.
+        rule.onNodeWithContentDescription("Monday, December 14", substring = true).performClick()
+        rule.onNodeWithText("Monday, December 14").assertExists()
+    }
+
+    @Test fun snoozeEarly() {
+        val b = sample()
+        home(b)
+        // The evening's eye drops, at 22:00. It is 13:52.
+        val d = b.doses.last { it.minute == 1320 }
+        rule.onNodeWithText("22:00 · 1 drop").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("Snooze to 22:10").assertIsDisplayed()
+        rule.onNodeWithText("Instead of 22:00").assertIsDisplayed()
+        shot("snooze")
+        rule.onNodeWithText("2 h").performClick()
+        rule.onNodeWithContentDescription("Snooze for longer").performClick()
+        rule.onNodeWithText("After midnight, but it still counts for Thursday").assertIsDisplayed()
+        assertEquals(150, ui.snoozing!!.minutes)
+        shot("snooze-late")
+        rule.runOnUiThread { ui.snoozing = null }
+        rule.waitForIdle()
+        assertEquals(1320, d.minute)
+    }
+
+    @Test fun afterMidnight() {
+        var b = sample()
+        b = Engine(now, zone).snooze(b, listOf(b.doses.last { it.minute == 1320 }.id), 150)
+        home(b)
+        rule.onNodeWithText("00:30 · counts for Thursday").assertExists()
+        rule.onNodeWithText("00:30 · counts for Thursday").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("Tonight at 00:30, first 22:00").assertIsDisplayed()
+        rule.onNodeWithText("Back to 22:00").assertIsDisplayed()
+    }
+
+    @Test fun nextDay() {
+        var b = sample()
+        b = Engine(now, zone).snooze(b, listOf(b.doses.last { it.minute == 1320 }.id), 150)
+        val later = LocalDateTime.parse("2027-01-01T00:08").toInstant(zone)
+        b = Engine(later, zone).fill(b)
+        rule.setContent { Themed { Home(ui, View(b, Settings(), later, zone, LocalDate(2027, 1, 1)), Phone(null)) } }
+        rule.onNodeWithText("From yesterday").assertIsDisplayed()
+        rule.onNodeWithText("Counts for Thursday").assertIsDisplayed()
+        rule.onNodeWithContentDescription("0 of 5 done today").assertExists()
+        shot("next-day")
+    }
+
+    @Test fun light() {
+        store.set { it.copy(light = true) }
+        home(sample(), Settings(light = true), Phone(Problem("battery", "Reminders may be late", "Battery limits can delay this app", "Turn off battery limits", null)))
+        shot("light-today")
+        rule.runOnUiThread { ui.startSnooze(View(sample(), Settings(), now, zone, LocalDate(2026, 12, 31)).book.doses.last { it.minute == 1320 }, sample().reminders[3]) }
+        shot("light-snooze")
+        rule.runOnUiThread { ui.snoozing = null; ui.tab = Tab.REMINDERS }
+        shot("light-reminders")
+        rule.runOnUiThread { ui.tab = Tab.HISTORY; ui.say("Snoozed to 14:30") {} }
+        shot("light-history")
+        rule.runOnUiThread { ui.tab = Tab.TODAY; ui.open(Side.SETTINGS) }
+        shot("light-settings")
+        rule.onNodeWithText("Navigation labels").performScrollTo()
+        shot("light-settings-2")
+        rule.onNodeWithText("Pure black background").assertDoesNotExist()
+        rule.runOnUiThread { ui.edit(Reminder(id = 9, name = "Eye drops", alert = Alert.FULL_SCREEN)) }
+        shot("light-form")
+    }
+
+    @Test fun lightAlarm() {
+        store.set { it.copy(light = true, accent = 0xFF4FA8FF) }
+        alarm("light-alarm", three)
+    }
+
+    @Test fun updates() {
+        val asked = mutableListOf<String>()
+        store.updates.web = { asked += it; RELEASE.byteInputStream() }
+        rule.setContent {
+            val s by store.settings.collectAsState()
+            Themed { Home(ui, View(sample(), s, now, zone, LocalDate(2026, 12, 31)), Phone(null)) }
+        }
+        rule.runOnUiThread { ui.open(Side.SETTINGS) }
+        rule.onNodeWithContentDescription("Check for updates").performClick()
+        rule.onNodeWithText("Let Remy go online?").assertIsDisplayed()
+        shot("update-ask")
+        rule.onNodeWithText("Not now").performClick()
+        rule.waitForIdle()
+        assertEquals(emptyList<String>(), asked)
+        rule.onNodeWithContentDescription("Check for updates").performClick()
+        rule.onNodeWithText("Allow and check").performClick()
+        rule.waitUntil { store.updates.state.value is Update.Found }
+        assertEquals(1, asked.size)
+        rule.onNodeWithText("Remy 9.0.0 is out").assertIsDisplayed()
+        rule.onNodeWithText("New: a test.").assertIsDisplayed()
+        shot("update-found")
+        rule.onNodeWithText("Download update").performClick()
+        rule.onNodeWithText("Let Remy install updates?").assertIsDisplayed()
+        shot("update-install")
+        rule.runOnUiThread { ui.ask = null; ui.close() }
+        rule.onNodeWithContentDescription("Settings, update available").assertIsDisplayed()
+        rule.runOnUiThread { ui.open(Side.SETTINGS) }
+        rule.onNodeWithText("Go online for updates").performScrollTo().performClick()
+        assertEquals(Update.Idle, store.updates.state.value)
+        assertEquals(false, store.settings.value.online)
     }
 
     @Test fun setup() {
