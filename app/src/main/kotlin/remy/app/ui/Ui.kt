@@ -37,7 +37,8 @@ data class Snoozing(val dose: Dose, val reminder: Reminder, val minutes: Int)
 /** Everything a page needs to draw, at one moment. */
 class View(val book: Book, val settings: Settings, val now: Instant, val zone: TimeZone, val today: LocalDate) {
     val history = History(book, today, now, zone)
-    val reminders = book.reminders.filter { !it.deleted }
+    /** Leaves out what came once and has been answered. */
+    val reminders = book.reminders.filter { !it.deleted && !book.isOver(it) }
 }
 
 /** What the person is looking at, and what their taps do. */
@@ -48,6 +49,8 @@ class Ui(private val store: Store) {
     var lastSide by mutableStateOf<Side?>(null)
     var draft by mutableStateOf(Reminder())
     var picking by mutableStateOf<Picking?>(null)
+    /** The day being picked for a reminder that comes once. */
+    var dating by mutableStateOf<LocalDate?>(null)
     var snoozing by mutableStateOf<Snoozing?>(null)
     var ask by mutableStateOf<Ask?>(null)
     val updates get() = store.updates
@@ -86,6 +89,7 @@ class Ui(private val store: Store) {
     fun close() {
         side = null
         picking = null
+        dating = null
         ask = null
     }
 
@@ -146,7 +150,13 @@ class Ui(private val store: Store) {
         if (mayInstall) updates.download() else ask = Ask.INSTALL
     }
 
-    fun turn(r: Reminder) = store.edit { turn(it, r.id, !r.on) }
+    fun turn(r: Reminder) {
+        // Nothing would come of it, so it needs a new date first.
+        if (!r.on && r.isPast(Clock.System.now(), TimeZoneContext.System.currentTimeZone())) {
+            edit(r.copy(on = true))
+            say("Its time has passed. Pick a new one")
+        } else store.edit { turn(it, r.id, !r.on) }
+    }
 
     fun new(s: Settings) {
         draft = Reminder(alert = s.defaultAlert, snooze = s.snooze)
@@ -162,6 +172,13 @@ class Ui(private val store: Store) {
         val r = draft.copy(name = draft.name.trim())
         if (r.name.isEmpty()) {
             say("Give the reminder a name first")
+            return false
+        }
+        // Renaming one that has already come is fine, as long as its time stays.
+        val old = store.book.value?.reminder(r.id)
+        val kept = old != null && old.once && old.on == r.on && old.date == r.date && old.allTimes == r.allTimes
+        if (!kept && r.isPast(Clock.System.now(), TimeZoneContext.System.currentTimeZone())) {
+            say("That time has already passed. Pick a later one")
             return false
         }
         store.edit { save(it, r) }

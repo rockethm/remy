@@ -1,9 +1,11 @@
 package remy.core
 
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atTime
+import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -16,7 +18,7 @@ enum class Category(val label: String) {
 
 enum class DoseUnit { TABLET, CAPSULE, DROP, ML }
 
-enum class Repeat { DAILY, DAYS, HOURS }
+enum class Repeat { DAILY, DAYS, HOURS, ONCE }
 
 enum class Alert { NOTIFICATION, FULL_SCREEN }
 
@@ -36,6 +38,8 @@ data class Reminder(
     val days: Set<Int> = setOf(0, 2, 4),
     val everyHours: Int = 8,
     val times: List<Int> = listOf(480),
+    /** The day of a reminder that comes [Repeat.ONCE]. */
+    val date: LocalDate? = null,
     val alert: Alert = Alert.NOTIFICATION,
     val snooze: Int = 10,
     val nag: Boolean = true,
@@ -44,13 +48,25 @@ data class Reminder(
     val deleted: Boolean = false,
 ) {
     val active get() = on && !deleted
+    val once get() = repeat == Repeat.ONCE
+    /** Only the first of [times] is set by hand. */
+    val single get() = once || repeat == Repeat.HOURS
     val isMed get() = category == Category.MED
 
     val allTimes: List<Int>
         get() = if (repeat == Repeat.HOURS) List(24 / everyHours) { (times.first() + it * everyHours * 60) % DAY }.sorted()
+        else if (once) times.take(1)
         else times.distinct().sorted()
 
-    fun fallsOn(date: LocalDate) = repeat != Repeat.DAYS || date.dayOfWeek.ordinal in days
+    fun fallsOn(date: LocalDate) = when (repeat) {
+        Repeat.DAYS -> date.dayOfWeek.ordinal in days
+        Repeat.ONCE -> date == this.date
+        else -> true
+    }
+
+    /** It comes only once, and its time is over. */
+    fun isPast(now: Instant, zone: TimeZone) =
+        once && date?.let { it.atTime(LocalTime(times[0] / 60, times[0] % 60)).toInstant(zone) > now } != true
 
     val amountText: String
         get() {
@@ -98,6 +114,9 @@ data class Book(
     val filledTo: LocalDate? = null,
 ) {
     fun reminder(id: Long) = reminders.firstOrNull { it.id == id }
+
+    /** It came once and has been answered. Taking the answer back brings it back. */
+    fun isOver(r: Reminder) = r.once && doses.any { it.reminderId == r.id && it.date == r.date && it.minute in r.allTimes && it.status != Status.OPEN }
 }
 
 const val DAY = 24 * 60
@@ -109,9 +128,17 @@ fun span(minutes: Int): String = if (minutes < 60) "$minutes min" else "${minute
 
 val DAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
-fun Reminder.describe(): String {
+/** "Today", "Tomorrow", or a date as in "Tue, Jan 5". The year is there when it isn't this one. */
+fun LocalDate.near(today: LocalDate): String = when (this) {
+    today -> "Today"
+    today + DatePeriod(days = 1) -> "Tomorrow"
+    else -> "${DAY_NAMES[dayOfWeek.ordinal].take(3)}, ${month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }} $day" + if (year == today.year) "" else ", $year"
+}
+
+fun Reminder.describe(today: LocalDate): String {
     val l = allTimes.map(::clock)
     if (repeat == Repeat.HOURS) return "Every $everyHours hours from ${clock(times.first())}"
+    if (once) return (date?.near(today) ?: "").let { if (',' in it) "Once on $it" else "Once, ${it.lowercase()}" } + " at ${l.first()}"
     val on = if (repeat == Repeat.DAILY) "Every day" else days.sorted().joinToString { DAY_NAMES[it].take(3) }
     return "$on at " + if (l.size > 1) l.dropLast(1).joinToString() + " and " + l.last() else l.first()
 }

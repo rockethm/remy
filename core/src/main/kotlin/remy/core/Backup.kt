@@ -42,7 +42,7 @@ data class Backup(val version: Int = VERSION, val book: Book, val settings: Sett
             require(b.book.doses.all { it.reminderId in known && it.minute in 0 until DAY }) { "Broken doses" }
             require(b.book.reminders.all { r ->
                 r.id > 0 && r.times.isNotEmpty() && r.times.all { it in 0 until DAY } && r.days.isNotEmpty() && r.days.all { it in 0..6 } &&
-                    r.everyHours in 1..24 && r.snooze in 1..DAY
+                    r.everyHours in 1..24 && r.snooze in 1..DAY && (!r.once || r.date != null)
             }) { "Broken reminders" }
             return b.copy(settings = b.settings.current())
         }

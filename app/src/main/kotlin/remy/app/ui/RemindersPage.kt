@@ -37,7 +37,7 @@ fun RemindersPage(ui: Ui, view: View, scroll: ScrollState) = Page(scroll) {
                 Ico(r.icon, 26.dp, if (r.on) look.accentLine else look.faint)
                 Column(Modifier.weight(1f)) {
                     Txt(r.name, 17f, weight = 500)
-                    Txt(r.describe(), 15f, color = look.muted)
+                    Txt(r.describe(view.today), 15f, color = look.muted)
                     Txt(if (r.alert == Alert.FULL_SCREEN) "Full-screen alarm" else "Notification", 15f, color = look.muted)
                 }
             }

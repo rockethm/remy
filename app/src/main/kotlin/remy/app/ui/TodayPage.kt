@@ -56,6 +56,7 @@ import remy.core.Dose
 import remy.core.Reminder
 import remy.core.Status
 import remy.core.clock
+import remy.core.near
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.PI
 
@@ -91,7 +92,7 @@ fun TodayPage(ui: Ui, view: View, scroll: ScrollState, trouble: Boolean, update:
         val m = if (d.dueAt(view.zone).toLocalDateTime(view.zone).date > d.date) 1439 else d.dueMinute(view.zone)
         if (m < 720) "Morning" else if (m < 1080) "Afternoon" else "Evening"
     }
-    val old = carried.groupBy { if (it.date == view.today - DatePeriod(days = 1)) "From yesterday" else "From ${it.date.dayName()}" }
+    val old = carried.groupBy { if (it.date == view.today - DatePeriod(days = 1)) "From yesterday" else if (it.date > view.today - DatePeriod(days = 7)) "From ${it.date.dayName()}" else "From ${it.date.near(view.today)}" }
     (old.toList() + parts.toList()).forEach { (name, list) ->
         Section(name) { Rows(list, { it.id }) { d -> DoseRow(ui, view, d, view.book.reminder(d.reminderId) ?: return@Rows) } }
     }
@@ -115,7 +116,7 @@ private fun Hero(ui: Ui, view: View, doses: List<Dose>, carried: List<Dose>) {
             if (wait < 60) "$wait min" else "${wait / 60} h" + if (wait % 60 > 0) " ${wait % 60} min" else ""
         title = r.name
         sub = if (view.history.isOver(next)) "Counts for ${next.date.dayName()}" else r.detail
-    } else if (view.reminders.isEmpty()) {
+    } else if (view.reminders.isEmpty() && doses.isEmpty()) {
         top = "Welcome"; title = "No reminders yet"; sub = "Tap + to add your first one"
     } else {
         top = "Nothing left today"; title = if (doses.isEmpty()) "A free day" else "All done"; sub = "See you tomorrow"
