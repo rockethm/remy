@@ -49,6 +49,16 @@ class Ui(private val store: Store) {
     /** Goes up each time the app comes back to the front, to look at the phone's settings again. */
     var visits by mutableIntStateOf(0)
 
+    /** The setup page is still to be answered. It only shows when the phone is missing something. */
+    var fresh by mutableStateOf(!store.setUp)
+        private set
+
+    fun endSetup() {
+        store.setUp = true
+        fresh = false
+        message = null
+    }
+
     fun open(s: Side) {
         side = s
         lastSide = s

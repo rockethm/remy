@@ -1,11 +1,14 @@
 package remy.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -111,7 +114,10 @@ fun Home(ui: Ui, view: View, phone: Phone) = Box(Modifier.fillMaxSize().backgrou
         }
         val scrolls = remember { Tab.entries.map { ScrollState(0) } }
 
-        Box(Modifier.fillMaxSize().behindGlass(backdrop)) {
+        // Once it shows, it stays until it is answered, also when the last permission is given.
+        val lacking = remember { !phone.ready }
+        val setup = ui.fresh && lacking
+        Box(Modifier.fillMaxSize().behindGlass(backdrop).then(if (setup) Modifier.clearAndSetSemantics {} else Modifier)) {
             Box(Modifier.fillMaxSize().background(look.background).graphicsLayer { translationY = desk.value * (size.height + GAP.toPx()) }) {
                 Tab.entries.forEach { t ->
                     val here = t == tab && ui.side == null && ui.preview == null
@@ -152,12 +158,13 @@ fun Home(ui: Ui, view: View, phone: Phone) = Box(Modifier.fillMaxSize().backgrou
             }
         }
         val away = ui.side != null || ui.preview != null
-        Dock(ui, view, backdrop, away) {
+        if (!setup) Dock(ui, view, backdrop, away) {
             scrolls.forEach { it.value }
             strip.value
             desk.value
         }
         TimeSheet(ui, backdrop)
+        AnimatedVisibility(setup, enter = EnterTransition.None, exit = fadeOut(tween(220))) { SetupPage(ui, phone) { ui.endSetup() } }
         Toast(ui, if (ui.side == null) 100 else if (ui.side == Side.SETTINGS) 24 else 100)
 
         BackHandler(tab != Tab.TODAY && !away) { ui.tab = Tab.TODAY }

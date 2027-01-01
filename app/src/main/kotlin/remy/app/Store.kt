@@ -46,6 +46,11 @@ class Store(private val context: Context) {
     private val _settings = MutableStateFlow(Backup.readSettings(prefs.getString("json", null)))
     val settings: StateFlow<Settings> = _settings
 
+    /** Whether the setup page was already answered on this phone. Not part of a backup, as a new phone needs it again. */
+    var setUp: Boolean
+        get() = prefs.getBoolean("setUp", false)
+        set(v) = prefs.edit().putBoolean("setUp", v).apply()
+
     private fun engine() = Engine(Clock.System.now(), TimeZoneContext.System.currentTimeZone())
     private suspend fun loaded() = _book.value ?: db.book().load().also { _book.value = it }
 

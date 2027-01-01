@@ -24,7 +24,15 @@ import remy.core.Reminder
 class Problem(val icon: String, val title: String, val sub: String, val button: String, val fix: Intent?)
 
 /** [full]: alarms may fill a locked screen. [over]: they may also open while the phone is in use. */
-class Phone(val problem: Problem?, val full: Boolean = true, val over: Boolean = true)
+class Phone(val problem: Problem?, val full: Boolean = true, val over: Boolean = true, val notes: Boolean = true, val battery: Boolean = true) {
+    val ready get() = full && over && notes && battery
+}
+
+fun notificationSettings(context: Context): Intent =
+    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+
+@SuppressLint("BatteryLife")
+fun batterySettings(context: Context) = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
 
 fun fullScreenSettings(context: Context) =
     if (Build.VERSION.SDK_INT >= 34) Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}")) else null
@@ -32,16 +40,17 @@ fun fullScreenSettings(context: Context) =
 fun needsNotificationRequest(context: Context) =
     Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
-@SuppressLint("BatteryLife")
 fun checkPhone(context: Context, reminders: List<Reminder>): Phone {
     val app = Uri.parse("package:${context.packageName}")
     val notes = context.getSystemService(NotificationManager::class.java)
     val alarms = reminders.any { it.active && it.alert == Alert.FULL_SCREEN }
     val full = Build.VERSION.SDK_INT < 34 || notes.canUseFullScreenIntent()
+    val allowed = notes.areNotificationsEnabled()
+    val battery = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
     val problem = when {
-        !notes.areNotificationsEnabled() -> Problem(
+        !allowed -> Problem(
             "bell", "Reminders can’t show", "Notifications are turned off for this app", "Allow notifications",
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+            notificationSettings(context),
         )
         !Alarms.exactAllowed(context) -> Problem(
             "clock", "Reminders may be late", "Exact alarms are turned off for this app", "Allow exact alarms",
@@ -51,16 +60,16 @@ fun checkPhone(context: Context, reminders: List<Reminder>): Phone {
             "phone", "Alarms can’t fill the screen", "They would show as a notification instead", "Allow full-screen alarms",
             fullScreenSettings(context),
         )
-        !context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName) -> Problem(
+        !battery -> Problem(
             "battery", "Reminders may be late", "Battery limits can delay this app", "Turn off battery limits",
-            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, app),
+            batterySettings(context),
         )
         alarms && context.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM) == 0 -> Problem(
             "sound", "Alarms will be silent", "The phone’s alarm volume is at zero", "Open sound settings", Intent(Settings.ACTION_SOUND_SETTINGS),
         )
         else -> null
     }
-    return Phone(problem, full, Settings.canDrawOverlays(context))
+    return Phone(problem, full, Settings.canDrawOverlays(context), allowed, battery)
 }
 
 /** Opens the settings page for alarms while the phone is in use, and explains what to do if Android blocks the switch there. */

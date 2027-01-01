@@ -2,7 +2,9 @@ package remy.app
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -92,6 +94,20 @@ class ScreensTest {
         shot("settings")
     }
 
+    @Test fun setup() {
+        var phone by mutableStateOf(Phone(null, over = false, notes = false, battery = false))
+        rule.setContent { Themed { Home(ui, View(Book(), Settings(), now, zone, LocalDate(2026, 12, 31)), phone) } }
+        rule.onNodeWithContentDescription("Allow: Open over other apps").assertIsDisplayed()
+        phone = Phone(null, over = false, battery = false)
+        rule.onNodeWithText("Not now").assertIsDisplayed()
+        shot("setup")
+        phone = Phone(null)
+        rule.onNodeWithText("Start").performClick()
+        rule.onNodeWithText("Start").assertDoesNotExist()
+        rule.onNodeWithContentDescription("New reminder").assertIsDisplayed()
+        assertEquals(true, store.setUp)
+    }
+
     @Test fun empty() {
         home(Book())
         shot("empty")
@@ -126,6 +142,7 @@ class ScreensTest {
     }
 
     @Test fun formOver() {
+        store.setUp = true
         home(sample(), phone = Phone(null, over = false))
         rule.runOnUiThread { ui.edit(Reminder(id = 9, name = "Eye drops", alert = Alert.FULL_SCREEN)) }
         rule.onNodeWithText("Preview the alarm").performScrollTo()
