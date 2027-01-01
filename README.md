@@ -19,7 +19,8 @@ You need JDK 17 or newer and the Android SDK.
 
 - `core` is plain Kotlin with no Android in it: what is due, when to wake up next, streaks and backups. It is a set of functions from one state to the next, so it is easy to test and could move to iOS.
 - `app` is the Android part. `Store` is the only place that changes data. After every change it sets one exact alarm for whatever comes next.
-- `Updates` is the only code that goes online. It reads the latest GitHub release and takes its first `.apk`, so each release needs one, with a tag like `v0.1.5` and a higher `versionCode`, signed with the same key. The first plain line of the release notes is shown in the app.
+- `Updates` is the only code that goes online. It reads the latest GitHub release and takes its first `.apk`, so each release needs one, signed with the same key. The first plain line of the release notes is shown in the app.
+- **Releases** are made by [a GitHub job](.github/workflows/release.yml). To publish a version, raise `versionName` and `versionCode` in `app/build.gradle.kts`, give it a section in [CHANGELOG.md](CHANGELOG.md) and merge to `main`. The signing key is kept in the secrets of the `release` environment, which only `main` can use.
 - Every time a reminder is due is written out day by day and never rebuilt, so editing a reminder does not rewrite its past.
 - The data is stored where Android can read it before the first unlock. Otherwise a phone that restarts at night would stay silent until you pick it up.
 
