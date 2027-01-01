@@ -148,13 +148,9 @@ fun FormPage(ui: Ui, view: View, phone: Phone) = Column(Modifier.fillMaxSize().i
         Section(if (d.repeat == Repeat.HOURS) "Starting at" else if (d.once) "When" else "Time") {
             val dashes = look.off
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (d.once) Box(Modifier.tap("Change the date") { focus.clearFocus(); ui.dating = maxOf(d.date ?: view.today, view.today) }.height(60.dp).card(30.dp, edge = look.edge).padding(horizontal = 22.dp), Alignment.Center) {
-                    Txt((d.date ?: view.today).near(view.today), 20f, weight = 600, spacing = -0.01f)
-                }
+                if (d.once) PickerButton("Change the date", (d.date ?: view.today).near(view.today), 20f, "date") { focus.clearFocus(); ui.dating = maxOf(d.date ?: view.today, view.today) }
                 (if (d.single) d.times.take(1) else d.times).forEachIndexed { k, t ->
-                    Box(Modifier.tap("Change ${clock(t)}") { focus.clearFocus(); ui.picking = Picking(k, t) }.height(60.dp).card(30.dp, edge = look.edge).padding(horizontal = 22.dp), Alignment.Center) {
-                        Txt(clock(t), 24f, weight = 600, spacing = -0.01f)
-                    }
+                    PickerButton("Change ${clock(t)}", clock(t), 24f) { focus.clearFocus(); ui.picking = Picking(k, t) }
                 }
                 if (!d.single && d.times.size < 6) Box(
                     Modifier.tap { focus.clearFocus(); ui.picking = Picking(d.times.size, 1200) }.height(60.dp).drawBehind {
@@ -226,6 +222,17 @@ private fun ColumnScope.HowToRemind(ui: Ui, view: View, phone: Phone, d: Reminde
             Txt("Preview the alarm", 17f, weight = 500)
         }
     }
+}
+
+/** A value that opens a sheet to change it. The arrow says so. */
+@Composable
+private fun PickerButton(label: String, value: String, size: Float, icon: String? = null, onClick: () -> Unit) = Row(
+    Modifier.tap(label, onClick = onClick).height(60.dp).card(30.dp, edge = look.edge).padding(start = if (icon == null) 20.dp else 18.dp, end = if (icon == null) 14.dp else 16.dp),
+    Arrangement.spacedBy(if (icon == null) 6.dp else 10.dp), Alignment.CenterVertically,
+) {
+    if (icon != null) Ico(icon, 23.dp, look.accentLine, 1.7f)
+    Txt(value, size, weight = 600, spacing = -0.01f, maxLines = 1)
+    Ico("pick", 20.dp, look.muted, 2f)
 }
 
 /** Comes once: on the day it had, or else the next time the clock shows its time. */
