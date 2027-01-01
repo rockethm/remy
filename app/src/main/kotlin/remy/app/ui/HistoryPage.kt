@@ -83,7 +83,8 @@ fun HistoryPage(ui: Ui, view: View, scroll: ScrollState) = Page(scroll) {
     val month = LocalDate(date.year, date.month, 1)
 
     Title("History", Modifier.padding(horizontal = 4.dp))
-    Row(Modifier.bleed().horizontalScroll(rememberScrollState()).padding(16.dp, 2.dp), Arrangement.spacedBy(8.dp)) {
+    val chips = rememberScrollState()
+    Row(Modifier.bleed().horizontalScroll(chips, enabled = chips.maxValue > 0).padding(16.dp, 2.dp), Arrangement.spacedBy(8.dp)) {
         (listOf(null) + view.reminders).forEach { r ->
             key(r?.id) {
                 Chip(filter == r?.id, Modifier.height(44.dp), 22.dp, onClick = { picked = r?.id }) { Txt(r?.name ?: "Everything", 15f, Modifier.padding(horizontal = 18.dp), weight = 500, color = it, maxLines = 1) }

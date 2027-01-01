@@ -11,8 +11,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -56,6 +60,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -65,6 +70,11 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.round
 import kotlin.math.sign
 
 private val GAP = 24.dp
@@ -97,7 +107,12 @@ fun Home(ui: Ui, view: View, phone: Phone) = Box(Modifier.fillMaxSize().backgrou
         val slot = if (ui.side != null) tab.ordinal + 1 else tab.ordinal
         val strip = remember { Animatable(slot.toFloat()) }
         val desk = remember { Animatable(0f) }
-        LaunchedEffect(slot) { strip.animateTo(slot.toFloat(), tween(380, easing = Pan)) }
+        // The tab a swipe started on, until the page has settled. Meanwhile the dock's drop follows the page.
+        var swiped by remember { mutableStateOf<Int?>(null) }
+        LaunchedEffect(slot) {
+            strip.animateTo(slot.toFloat(), tween(380, easing = Pan))
+            swiped = null
+        }
         LaunchedEffect(ui.preview != null) { desk.animateTo(if (ui.preview != null) 1f else 0f, tween(380, easing = Pan)) }
         LaunchedEffect(ui.side) {
             focus.clearFocus()
@@ -112,12 +127,25 @@ fun Home(ui: Ui, view: View, phone: Phone) = Box(Modifier.fillMaxSize().backgrou
             delay(250)
             ready = true
         }
-        val scrolls = remember { Tab.entries.map { ScrollState(0) } }
-
         // Once it shows, it stays until it is answered, also when the last permission is given.
         val lacking = remember { !phone.ready }
         val setup = ui.fresh && lacking
-        Box(Modifier.fillMaxSize().behindGlass(backdrop).then(if (setup) Modifier.clearAndSetSemantics {} else Modifier)) {
+        val scope = rememberCoroutineScope()
+        val swipe = rememberSwipe(
+            strip, constraints.maxWidth + with(LocalDensity.current) { GAP.toPx() },
+            onStart = { tab.ordinal.also { swiped = it } },
+            onEnd = { to ->
+                // A new tab moves the strip by itself. Otherwise it goes back to where it was.
+                if (to != tab.ordinal) ui.tab = Tab.entries[to]
+                else scope.launch {
+                    strip.animateTo(to.toFloat(), tween(380, easing = Pan))
+                    swiped = null
+                }
+            },
+        )
+        val scrolls = remember { Tab.entries.map { ScrollState(0) } }
+
+        Box(Modifier.fillMaxSize().then(if (ui.side == null && ui.preview == null && !setup) swipe else Modifier).behindGlass(backdrop).then(if (setup) Modifier.clearAndSetSemantics {} else Modifier)) {
             Box(Modifier.fillMaxSize().background(look.background).graphicsLayer { translationY = desk.value * (size.height + GAP.toPx()) }) {
                 Tab.entries.forEach { t ->
                     val here = t == tab && ui.side == null && ui.preview == null
@@ -158,7 +186,7 @@ fun Home(ui: Ui, view: View, phone: Phone) = Box(Modifier.fillMaxSize().backgrou
             }
         }
         val away = ui.side != null || ui.preview != null
-        if (!setup) Dock(ui, view, backdrop, away) {
+        if (!setup) Dock(ui, view, backdrop, away, swiped, { strip.value }, { swiped = null }) {
             scrolls.forEach { it.value }
             strip.value
             desk.value
@@ -174,11 +202,42 @@ fun Home(ui: Ui, view: View, phone: Phone) = Box(Modifier.fillMaxSize().backgrou
     }
 }
 
+/**
+ * Moves the strip with the finger, one tab at a time. Past the first and last tab it gives way only a little.
+ * Rows that scroll sideways keep their own swipes, because they get the touch first.
+ */
+@Composable
+private fun rememberSwipe(strip: Animatable<Float, *>, page: Float, onStart: () -> Int, onEnd: (Int) -> Unit): Modifier {
+    val scope = rememberCoroutineScope()
+    val finger = remember { floatArrayOf(0f, 0f) }
+    val last = Tab.entries.lastIndex
+    val flick = with(LocalDensity.current) { 300.dp.toPx() }
+    return Modifier.draggable(
+        rememberDraggableState { delta ->
+            val (start, at) = finger
+            finger[1] = (at - delta / page).coerceIn(start - 1, start + 1)
+            val inside = finger[1].coerceIn(0f, last.toFloat())
+            val shown = inside + (finger[1] - inside) * 0.2f
+            scope.launch { strip.snapTo(shown) }
+        },
+        Orientation.Horizontal,
+        onDragStarted = {
+            finger[0] = onStart().toFloat()
+            finger[1] = strip.value
+        },
+        onDragStopped = { speed ->
+            val (start, at) = finger
+            val to = if (speed < -flick) floor(at) + 1 else if (speed > flick) ceil(at) - 1 else round(at)
+            onEnd(to.coerceIn(start - 1, start + 1).toInt().coerceIn(0, last))
+        },
+    )
+}
+
 @Composable
 fun bottomInset() = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
 @Composable
-private fun BoxScope.Dock(ui: Ui, view: View, backdrop: Backdrop, away: Boolean, watch: () -> Unit) {
+private fun BoxScope.Dock(ui: Ui, view: View, backdrop: Backdrop, away: Boolean, swiped: Int?, strip: () -> Float, onTap: () -> Unit, watch: () -> Unit) {
     val l = look
     val bottom = maxOf(20.dp, bottomInset() + 8.dp)
     val down by animateFloatAsState(if (away) 1f else 0f, tween(260, easing = CubicBezierEasing(0.3f, 0.7f, 0.2f, 1f)), label = "dock")
@@ -193,6 +252,10 @@ private fun BoxScope.Dock(ui: Ui, view: View, backdrop: Backdrop, away: Boolean,
         val ms = remember { Animatable(380f) }
         LaunchedEffect(to) {
             if (from == to) return@LaunchedEffect
+            if (swiped != null) {
+                from = to
+                return@LaunchedEffect
+            }
             ms.snapTo(0f)
             ms.animateTo(380f, tween(380, easing = LinearEasing))
             from = to
@@ -208,8 +271,13 @@ private fun BoxScope.Dock(ui: Ui, view: View, backdrop: Backdrop, away: Boolean,
                 val w = size.width / 3
                 val edge = Stroke(1.dp.toPx())
                 val t = ms.value
-                if (from == to || t >= 380f) {
-                    val o = Offset(to * w, 0f)
+                val moved = if (swiped == null) 0f else strip().coerceIn(0f, 2f) - swiped
+                if (swiped != null && moved != 0f) {
+                    dropPath(path, abs(moved).coerceAtMost(1f), w, size.height, swiped, swiped + moved.sign.toInt())
+                    drawPath(path, Color.White, 0.13f)
+                    drawPath(path, Color.White, 0.36f, edge)
+                } else if (swiped != null || from == to || t >= 380f) {
+                    val o = Offset((swiped ?: to) * w, 0f)
                     drawRoundRect(Color.White, o, Size(w, size.height), CornerRadius(30.dp.toPx()), alpha = 0.13f)
                     val h = 0.5.dp.toPx()
                     drawRoundRect(Color.White, o + Offset(h, h), Size(w - 2 * h, size.height - 2 * h), CornerRadius(30.dp.toPx() - h), edge, 0.36f)
@@ -227,6 +295,7 @@ private fun BoxScope.Dock(ui: Ui, view: View, backdrop: Backdrop, away: Boolean,
                     Column(
                         Modifier.weight(1f).fillMaxHeight().tap(if (view.settings.labels) null else t.label, role = Role.Tab) {
                             if (!on) {
+                                onTap()
                                 from = ui.tab.ordinal
                                 ui.tab = t
                             }

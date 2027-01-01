@@ -11,7 +11,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.geometry.Offset
 import androidx.activity.ComponentActivity
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -92,6 +98,44 @@ class ScreensTest {
         shot("history")
         rule.runOnUiThread { ui.tab = Tab.TODAY; ui.open(Side.SETTINGS) }
         shot("settings")
+    }
+
+    private fun swipe(act: androidx.compose.ui.test.TouchInjectionScope.() -> Unit): Tab {
+        rule.onRoot().performTouchInput(act)
+        rule.waitForIdle()
+        return ui.tab
+    }
+
+    @Test fun swiping() {
+        home(sample())
+        rule.waitForIdle()
+        assertEquals(Tab.TODAY, swipe { swipeRight() })
+        assertEquals(Tab.TODAY, swipe { swipeUp() })
+        // A short, slow drag goes back. A quick flick or a long drag moves on, by one tab.
+        assertEquals(Tab.TODAY, swipe { swipeLeft(centerX, centerX - width * 0.2f, 1500) })
+        assertEquals(Tab.REMINDERS, swipe { swipeLeft(centerX, centerX - width * 0.2f, 60) })
+        assertEquals(Tab.HISTORY, swipe { swipeLeft() })
+        assertEquals(Tab.HISTORY, swipe { swipeLeft() })
+        shot("swiped")
+        // The row of filters keeps its own swipes.
+        rule.onNodeWithText("Everything").performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        assertEquals(Tab.HISTORY, ui.tab)
+        rule.onRoot().performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(width * 0.045f, 0f)) }
+        }
+        shot("swipe-half")
+        rule.onRoot().performTouchInput { repeat(5) { moveBy(Offset(width * 0.045f, 0f)) }; advanceEventTime(500); up() }
+        rule.waitForIdle()
+        assertEquals(Tab.REMINDERS, ui.tab)
+        // The dock still works, and a swipe does nothing on a page beside the tabs.
+        rule.onNodeWithText("Today").performClick()
+        rule.waitForIdle()
+        assertEquals(Tab.TODAY, ui.tab)
+        rule.runOnUiThread { ui.open(Side.SETTINGS) }
+        assertEquals(Tab.TODAY, swipe { swipeLeft() })
+        assertEquals(Side.SETTINGS, ui.side)
     }
 
     @Test fun setup() {
