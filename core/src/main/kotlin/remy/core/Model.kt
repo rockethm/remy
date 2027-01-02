@@ -12,8 +12,8 @@ import kotlin.time.Instant
 
 /** In the order the form shows them. They are saved by name. */
 enum class Category(val label: String) {
-    OTHER("General"), WATER("Water"), MOVE("Exercise"), FOOD("Meal"), SLEEP("Sleep"),
-    VISIT("Appointment"), MED("Medication"), PLANTS("Plants"), PET("Pet")
+    OTHER("General"), MED("Medication"), WATER("Water"), MOVE("Exercise"), FOOD("Meal"), SLEEP("Sleep"),
+    VISIT("Appointment"), PLANTS("Plants"), PET("Pet")
 }
 
 enum class DoseUnit { TABLET, CAPSULE, DROP, ML }
