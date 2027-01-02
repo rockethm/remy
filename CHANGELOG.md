@@ -2,6 +2,10 @@
 
 Each version has a section here. It becomes the text of its release, and the app shows its first line.
 
+## 0.1.11
+
+Medication now comes right after General when you pick a category for a reminder.
+
 ## 0.1.10
 
 Pick the sound of your full-screen alarms, in Settings.
