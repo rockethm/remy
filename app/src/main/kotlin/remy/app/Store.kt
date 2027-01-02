@@ -47,6 +47,8 @@ class Store(private val context: Context) {
     private val _settings = MutableStateFlow(Backup.readSettings(prefs.getString("json", null)))
     val settings: StateFlow<Settings> = _settings
 
+    val tones = Tones(context, early, early.getSharedPreferences("tone", Context.MODE_PRIVATE))
+
     val updates by lazy { Updates(context, scope, early.getSharedPreferences("updates", Context.MODE_PRIVATE)) { settings.value.online } }
 
     /**

@@ -4,7 +4,12 @@ import android.app.AlarmManager
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.PowerManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
@@ -21,11 +26,15 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowMediaPlayer
 import org.robolectric.shadows.ShadowSettings
+import org.robolectric.shadows.util.DataSource
 import remy.core.Category
 import remy.core.Alert
 import remy.core.Reminder
 import remy.core.Status
+import java.io.File
+import java.io.IOException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 
@@ -110,6 +119,49 @@ class AlarmFlowTest {
         assertTrue(shadowOf(service.get()).isStoppedBySelf)
         service.destroy()
         Unit
+    }
+
+    private val copy = DataSource.toDataSource(app, Uri.fromFile(File(app.createDeviceProtectedStorageContext().filesDir, "alarm-sound")))
+    private val usual = DataSource.toDataSource(app, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
+
+    /** What an alarm tries to play, in order, until one works. */
+    private fun played(broken: DataSource? = null): List<DataSource> {
+        val tried = mutableListOf<DataSource>()
+        ShadowMediaPlayer.setMediaInfoProvider { source ->
+            tried += source
+            ShadowMediaPlayer.MediaInfo()
+        }
+        if (broken != null) ShadowMediaPlayer.addException(broken, IOException("broken"))
+        val scope = CoroutineScope(Job())
+        Sound(app, store.settings.value, store.tones.file, scope).apply { start(); stop() }
+        scope.cancel()
+        return tried.distinct()
+    }
+
+    @Test fun `alarms ring with the sound that was picked`() = runBlocking {
+        val sound = Uri.parse("content://media/internal/audio/media/42")
+        assertEquals(listOf(usual), played())
+
+        shadowOf(app.contentResolver).registerInputStream(sound, "la la la".byteInputStream())
+        assertTrue(store.tones.pick(sound))
+        assertEquals(listOf(copy), played())
+        // Also after the app restarts, when the original can no longer be read.
+        val again = Store(app).tones
+        assertEquals(sound.toString(), again.picked.value!!.uri)
+        assertEquals("la la la", File(again.file!!.path!!).readText())
+        // One that can't be read changes nothing.
+        val gone = Uri.parse("content://media/internal/audio/media/43")
+        shadowOf(app.contentResolver).registerInputStreamSupplier(gone) { throw IOException("gone") }
+        assertEquals(false, store.tones.pick(gone))
+        assertEquals(sound.toString(), store.tones.picked.value!!.uri)
+        assertEquals(listOf(copy), played())
+        // A copy that won't play never leaves an alarm silent.
+        assertEquals(usual, played(broken = copy).last())
+
+        assertTrue(store.tones.pick(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)))
+        assertNull(store.tones.picked.value)
+        assertNull(Store(app).tones.picked.value)
+        assertEquals(listOf(usual), played())
     }
 
     /** Rings with the phone unlocked and in use, and returns the service. */

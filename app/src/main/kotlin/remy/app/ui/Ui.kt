@@ -54,6 +54,7 @@ class Ui(private val store: Store) {
     var snoozing by mutableStateOf<Snoozing?>(null)
     var ask by mutableStateOf<Ask?>(null)
     val updates get() = store.updates
+    val tones get() = store.tones
     var preview by mutableStateOf<List<AlarmLine>?>(null)
     var message by mutableStateOf<Message?>(null)
     /** Goes up each time the app comes back to the front, to look at the phone's settings again. */

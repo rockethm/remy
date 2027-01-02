@@ -1,6 +1,7 @@
 package remy.app.ui
 
 import android.content.Intent
+import android.media.RingtoneManager
 import android.net.Uri
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -50,6 +51,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.content.IntentCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -90,6 +92,12 @@ fun SettingsPage(ui: Ui, view: View, phone: Phone) = Column(
             ui.say(if (ok) "Backup restored" else "That file isn’t a backup of this app")
         }
     }
+    val tone by ui.tones.picked.collectAsState()
+    val pickTone = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        // Nothing comes back when the picker was closed.
+        val uri = result.data?.let { IntentCompat.getParcelableExtra(it, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java) }
+        if (uri != null) scope.launch { if (!ui.tones.pick(uri)) ui.say("That sound can’t be used. Pick another one") }
+    }
     Header("back", "Back to Today", "Settings") { ui.close() }
 
     UpdateCard(ui, s.online)
@@ -122,6 +130,10 @@ fun SettingsPage(ui: Ui, view: View, phone: Phone) = Column(
     val allowOver = rememberAllowOver(ui)
     Group("Full-screen alarms") {
         SwitchRow("phone", "Open while I use the phone", "Needs “Appear on top” in the phone’s settings", phone.over, allowOver)
+        Line()
+        LinkRow("music", "Alarm sound", tone?.name ?: "The phone’s own alarm sound", picks = true) {
+            if (runCatching { pickTone.launch(tonePicker(tone?.uri)) }.isFailure) ui.say("This phone has no sound picker")
+        }
         Line()
         SwitchRow("sound", "Ring in silent mode", "Even when the phone is muted", s.ringInSilent) { ui.setting { it.copy(ringInSilent = !it.ringInSilent) } }
         Line()
@@ -236,11 +248,24 @@ fun Header(icon: String, label: String, title: String, modifier: Modifier = Modi
 private fun Group(title: String, rows: @Composable () -> Unit) = Section(title) { Column(Modifier.fillMaxWidth().card()) { rows() } }
 
 @Composable
-private fun LinkRow(icon: String, name: String, sub: String, onClick: () -> Unit) = Row(
+private fun LinkRow(icon: String, name: String, sub: String, picks: Boolean = false, onClick: () -> Unit) = Row(
     Modifier.fillMaxWidth().tap(wide = true, onClick = onClick).padding(16.dp, 15.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
 ) {
     Ico(icon, 26.dp, look.icon)
     Words(name, sub)
+    if (picks) Ico("pick", 20.dp, look.muted, 2f)
+}
+
+/** The phone's own list of alarm sounds, which also plays them. */
+private fun tonePicker(now: String?): Intent {
+    val usual = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+    return Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Alarm sound")
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, usual)
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, now?.let(Uri::parse) ?: usual)
 }
 
 @Composable
