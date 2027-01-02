@@ -116,7 +116,7 @@ class RingService : Service() {
             }
         }
         if (sound == null) {
-            sound = Sound(this, store.settings.value, scope).also { it.start() }
+            sound = Sound(this, store.settings.value, store.tones.file, scope).also { it.start() }
             scope.launch {
                 var before = Ring.ids.value
                 Ring.ids.collect { ids ->
@@ -145,8 +145,8 @@ class RingService : Service() {
 
 private val AudioManager.inCall get() = mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
 
-/** The ringing itself: the phone's own alarm sound, on the alarm volume, plus vibration. */
-class Sound(private val context: Context, private val settings: Settings, private val scope: CoroutineScope) {
+/** The ringing itself: the sound that was [picked] or else the phone's own alarm sound, on the alarm volume, plus vibration. */
+class Sound(private val context: Context, private val settings: Settings, private val picked: Uri?, private val scope: CoroutineScope) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val vibrator = context.getSystemService(Vibrator::class.java)
     private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
@@ -162,7 +162,7 @@ class Sound(private val context: Context, private val settings: Settings, privat
         if ((muted && !settings.ringInSilent) || audio.inCall) return
         audio.requestAudioFocus(focus)
         // The phone's own sound can't always be read before the first unlock, so the app carries a spare.
-        val choices = listOf(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), Uri.parse("android.resource://${context.packageName}/${R.raw.chime}"))
+        val choices = listOf(picked, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), Uri.parse("android.resource://${context.packageName}/${R.raw.chime}"))
         player = choices.firstNotNullOfOrNull { it?.let(::play) } ?: return
         if (settings.louder) ramp = scope.launch {
             for (step in 1..30) {

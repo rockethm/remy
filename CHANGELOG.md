@@ -2,6 +2,13 @@
 
 Each version has a section here. It becomes the text of its release, and the app shows its first line.
 
+## 0.1.10
+
+Pick the sound of your full-screen alarms, in Settings.
+
+- **Any alarm sound on your phone:** one sound for all full-screen alarms. Until you pick one, they use the phone's own alarm sound.
+- **Always there:** Remy keeps a copy, so it also rings after a restart, before you unlock the phone.
+
 ## 0.1.9
 
 The day and time buttons of a reminder now show that you can tap them to change them.

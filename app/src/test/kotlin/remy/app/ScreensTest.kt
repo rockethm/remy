@@ -1,7 +1,11 @@
 package remy.app
 
+import android.app.Activity
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.media.RingtoneManager
+import android.net.Uri
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +37,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import remy.app.ui.AlarmLine
 import remy.app.ui.AlarmScreen
 import remy.app.ui.Home
@@ -287,6 +292,20 @@ class ScreensTest {
         rule.onNodeWithText("Go online for updates").performScrollTo().performClick()
         assertEquals(Update.Idle, store.updates.state.value)
         assertEquals(false, store.settings.value.online)
+    }
+
+    @Test fun sound() {
+        home(sample())
+        rule.runOnUiThread { ui.open(Side.SETTINGS) }
+        rule.onNodeWithText("The phone’s own alarm sound").performScrollTo().performClick()
+        val picker = shadowOf(rule.activity).nextStartedActivityForResult.intent
+        assertEquals(RingtoneManager.ACTION_RINGTONE_PICKER, picker.action)
+        val sound = Uri.parse("content://media/internal/audio/media/42?title=Morning")
+        shadowOf(rule.activity.contentResolver).registerInputStream(sound, "la la la".byteInputStream())
+        rule.runOnUiThread { shadowOf(rule.activity).receiveResult(picker, Activity.RESULT_OK, Intent().putExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, sound)) }
+        rule.waitUntil { store.tones.picked.value != null }
+        rule.onNodeWithText(store.tones.picked.value!!.name).assertIsDisplayed()
+        shot("sound")
     }
 
     @Test fun setup() {
